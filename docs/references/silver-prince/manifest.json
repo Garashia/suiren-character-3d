@@ -1,0 +1,281 @@
+{
+  "character": "銀髪の男装王子（仮称）",
+  "source": "https://garashia.github.io/akane-character-3d/gallery/#image-prompts",
+  "note": "生成されたPNG原本を保存。角度は生成時の指定であり、厳密な幾何学計測値ではありません。",
+  "sheet_count": 13,
+  "reference_cell_count": 119,
+  "images": [
+    {
+      "id": "00-master",
+      "title": "基準キャラクター",
+      "cols": 1,
+      "rows": 1,
+      "sha": "ee3c7331488452039bcbd7c301dcd491f91b0ce8",
+      "bytes": 1467661,
+      "path": "images/00-master.png",
+      "layout": {
+        "views": [
+          "正面"
+        ]
+      }
+    },
+    {
+      "id": "01-head-9",
+      "title": "頭部9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "9fd21f64150744c47c101d61e427788962a5969d",
+      "bytes": 2066339,
+      "path": "images/01-head-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "02-body-8",
+      "title": "全身8方向",
+      "cols": 4,
+      "rows": 2,
+      "sha": "c4b0e8d7825dfaedccf89c11f10bb8379f3b79f4",
+      "bytes": 1352370,
+      "path": "images/02-body-8.png",
+      "layout": {
+        "views": [
+          "正面0°",
+          "右斜め前45°",
+          "右側面90°",
+          "右斜め後135°",
+          "背面180°",
+          "左斜め後225°",
+          "左側面270°",
+          "左斜め前315°"
+        ]
+      }
+    },
+    {
+      "id": "03-head-base-5",
+      "title": "頭部素体5方向",
+      "cols": 5,
+      "rows": 1,
+      "sha": "d9747ad0529fd51c311b2b0b2d12093e1f5458b6",
+      "bytes": 953829,
+      "path": "images/03-head-base-5.png",
+      "layout": {
+        "columns": [
+          "右側面90°",
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°",
+          "左側面90°"
+        ],
+        "rows": [
+          "水平"
+        ]
+      }
+    },
+    {
+      "id": "04-head-base-25",
+      "title": "頭部素体25方向",
+      "cols": 5,
+      "rows": 5,
+      "sha": "bac25bc9d888b9e37ace8250294b2f606d705988",
+      "bytes": 949634,
+      "path": "images/04-head-base-25.png",
+      "layout": {
+        "columns": [
+          "右側面90°",
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°",
+          "左側面90°"
+        ],
+        "rows": [
+          "上90°",
+          "上45°",
+          "水平",
+          "下45°",
+          "下90°"
+        ]
+      }
+    },
+    {
+      "id": "05-eyes-9",
+      "title": "目パーツ9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "e2160d2bb5bd19a618bf87673c0143f218766817",
+      "bytes": 678053,
+      "path": "images/05-eyes-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "06-mouth-9",
+      "title": "口パーツ9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "56346ef4f5c3a87dfa04f13675b658cbccc80379",
+      "bytes": 709256,
+      "path": "images/06-mouth-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "07-nose-9",
+      "title": "鼻パーツ9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "e0fe7dcea25b1ff6b70a965944ae478e6801d6b6",
+      "bytes": 904724,
+      "path": "images/07-nose-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "08-eyebrows-9",
+      "title": "眉パーツ9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "3977738c1bb43624dce593e5dc89358adcdc42ff",
+      "bytes": 587921,
+      "path": "images/08-eyebrows-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "09-ears-9",
+      "title": "耳パーツ9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "6b2c4c3f9673eb5f8a155cab127355c6e2f7b2bd",
+      "bytes": 630278,
+      "path": "images/09-ears-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "10-hair-9",
+      "title": "髪パーツ9方向",
+      "cols": 3,
+      "rows": 3,
+      "sha": "5d1bd3e3ac0405e47044cf13285c3ad5a77628ca",
+      "bytes": 1903173,
+      "path": "images/10-hair-9.png",
+      "layout": {
+        "columns": [
+          "右斜め前45°",
+          "正面",
+          "左斜め前45°"
+        ],
+        "rows": [
+          "上30°",
+          "水平",
+          "下30°"
+        ]
+      }
+    },
+    {
+      "id": "11-eye-expressions-9",
+      "title": "目の表情9種類",
+      "cols": 3,
+      "rows": 3,
+      "sha": "ccaf999a273ea408c895d0438c90f880bb09110b",
+      "bytes": 761233,
+      "path": "images/11-eye-expressions-9.png",
+      "layout": {
+        "views": [
+          "通常",
+          "閉眼",
+          "見開き",
+          "悲しみ",
+          "笑顔の閉眼",
+          "怒り",
+          "眠気",
+          "右目ウインク",
+          "左目ウインク"
+        ]
+      }
+    },
+    {
+      "id": "12-mouth-expressions-9",
+      "title": "口の表情9種類",
+      "cols": 3,
+      "rows": 3,
+      "sha": "326dc85188d9a1bf3444ae3c9f76cc4f0b6cfeb4",
+      "bytes": 809636,
+      "path": "images/12-mouth-expressions-9.png",
+      "layout": {
+        "views": [
+          "通常",
+          "閉口",
+          "微笑",
+          "歯を見せた笑顔",
+          "困り顔",
+          "不満",
+          "あ",
+          "い",
+          "お"
+        ]
+      }
+    }
+  ]
+}
