@@ -4,7 +4,7 @@ from .core import *
 from .head import *
 from .head import C as HC
 from .paint import *
-from . import ear
+from . import ear, eyes
 
 EXPR = {
     "Blink": dict(blink_l=1, blink_r=1), "Blink_L": dict(blink_l=1), "Blink_R": dict(blink_r=1),
@@ -13,7 +13,6 @@ EXPR = {
     **{k: dict(mouth=k, w=1) for k in ("JawOpen", "A", "I", "U", "E", "O", "Close", "Smile", "Grin", "Laugh", "Frown", "Pout")},
     "BrowUp": dict(brow="up", bw=1), "BrowAngry": dict(brow="angry", bw=1), "BrowSad": dict(brow="sad", bw=1),
 }
-LASH, LASH2 = FP.lash_color, "#57444f"
 
 
 def ex(**k):
@@ -24,149 +23,6 @@ def ex(**k):
 
 def eye_affecting(e):
     return bool(eye_weights(e, 1) or eye_weights(e, -1))
-
-
-# ---------------------------------------------------------------- lashes
-def lid_frame(U, s):
-    """上まぶた曲線 U 上の位置。s<0, s>1 は接線方向に延長する"""
-    n = len(U)
-    s = np.asarray(s, float)
-    q = np.clip(s, 0, 1) * (n - 1)
-    P = np.stack([np.interp(q, np.arange(n), U[:, k]) for k in range(2)], -1)
-    L = np.linalg.norm(np.diff(U, axis=0), axis=1).sum()
-    t0, t1 = unit(U[3] - U[0]), unit(U[-1] - U[-6])
-    P = P + np.where(s < 0, s, 0)[..., None] * L * t0 + np.where(s > 1, s - 1, 0)[..., None] * L * t1
-    return P
-
-
-# 部品シートの毛を 1 本ずつなぞったもの（拡大図の px。x は目頭→目尻、y は下向き）: 根元, 途中, 毛先, 根元の太さ, 色の薄さ
-_S = lambda x, y: (150 + (735 - x) * 1.74, y * 1.74)                                     # 目の拡大図（通常の目）の画素 → なぞり線の座標
-U_STROKES = [(_S(*a), _S(*b), _S(*c), w, l) for a, b, c, w, l in (
-    ((178, 250), (100, 250), (22, 241), 50, 0), ((190, 238), (128, 214), (84, 190), 20, 0), ((292, 236), (232, 206), (180, 171), 20, 0),
-    ((402, 232), (355, 206), (317, 179), 17, 0), ((588, 246), (610, 226), (634, 209), 15, 0), ((440, 214), (442, 206), (444, 199), 9, .4),
-    ((230, 232), (175, 206), (130, 186), 9, .5), ((345, 232), (300, 206), (262, 184), 8, .6))]
-L_STROKES = [(_S(*a), _S(*b), _S(*c), w, l) for a, b, c, w, l in (
-    ((184, 286), (140, 300), (94, 323), 16, .15), ((222, 349), (185, 362), (150, 386), 17, 0), ((282, 389), (250, 405), (217, 433), 17, 0),
-    ((342, 409), (318, 432), (297, 460), 17, 0), ((402, 416), (390, 436), (377, 457), 15, 0), ((448, 420), (444, 436), (438, 452), 11, .2))]
-TR = lambda p: (np.asarray(p, float) - [150, 0]) / 980.0                                 # 目頭 0 → 目尻 1（縦も同じ縮尺）
-
-
-def lash_mesh(face, cv, e, side):
-    """上下のまつげ、二重線を (x, z, 浮き, 色) で組み、顔表面へ投影する"""
-    name = "eye_l" if side > 0 else "eye_r"
-    U, L = cv[name][0] * [side, 1], cv[name][1] * [side, 1]
-    sh = eye_weights(e, side)
-    b, j, wk = sh.get("shut", 0), sh.get("joy", 0), sh.get("wink", 0)
-    shut = max(b, j, wk)
-    X, LIFT, F, COL, FREE = [], [], [], [], []
-    core, edge = srgb(LASH), srgb(LASH2)
-
-    def strip(A, B, la, lb, ca, cb):
-        o = len(X)
-        for p, q, l1, l2, c1, c2 in zip(A, B, la, lb, ca, cb):
-            X.extend([p, q]); LIFT.extend([l1, l2]); COL.extend([c1, c2])
-        for k in range(len(A) - 1):
-            F.append((o + 2 * k, o + 2 * k + 2, o + 2 * k + 3, o + 2 * k + 1))
-
-    # 上まつげの帯
-    s = np.linspace(-.03, 1.07, 34)
-    th = curve([-.03, .06, .18, .32, .5, .7, .86, .97, 1.07], [.3, 1.0, 1.9, 2.8, 3.5, 3.9, 4.0, 3.5, .4])(s)
-    th = th * FP.lash_thick * (1 - .30 * shut)
-    P = lid_frame(U, s)
-    nrm = np.stack([np.interp(s, [0, .5, 1], [-.25, 0, .35]), np.ones_like(s)], 1)
-    A = P + np.array([0, -.35]) * (1 - .4 * shut)
-    B = P + nrm * th[:, None]
-    mid = lerp(A, B, .55)
-    red = smoothstep(.72, 1.05, s)[:, None] * .35
-    ca = lerp(core, edge, red + .15); cm = lerp(core, edge, red); cb = lerp(core, edge, red + .25)
-    strip(A, mid, np.full(34, .9), np.full(34, 1.5), ca, cm)
-    strip(mid, B, np.full(34, 1.5), np.full(34, 1.0), cm, cb)
-    # 目頭の払い: 白目より内側へ細く伸びる
-    k = np.linspace(0, 1, 7)
-    tip = U[0] + np.array([-3.4, .4 - .8 * shut])
-    q = spline([tip, lerp(tip, U[4], .45) + [0, .9 * (1 - shut)], U[7] + [0, .5]], 7)
-    t = ((.10 + .75 * k) * FP.lash_thick * .62)[:, None]
-    strip(q - [0, 1] * t, q + [0, 1] * t, np.full(7, .95), np.full(7, .95), lerp(edge, core, k[:, None]), lerp(edge, core, k[:, None]))
-    # 毛先: 1 本ずつ、根元を帯に埋めて外へ反らせる
-    W = U[-1, 0] - U[0, 0]
-
-    def hair(curve2, root, k_len, w0, light, base, bend, n=7):
-        """なぞった 3 点を、根元 root からの曲線として置く"""
-        p0, p1, p2 = (TR(q) * [W, -W] for q in curve2)
-        d1, d2 = (p1 - p0) * k_len, (p2 - p0) * k_len
-        d1, d2 = bend(d1), bend(d2)
-        k = np.linspace(0, 1, n)[:, None]
-        c = root + 2 * k * (1 - k) * d1 * 1.0 + k ** 2 * d2
-        T = unit(np.gradient(c, axis=0)); m = np.stack([-T[:, 1], T[:, 0]], 1)
-        hw = (w0 / 980 * W * .5 * (1 - k) ** .85 + .035)
-        ln = np.linalg.norm(d2)
-        lift = base + FP.lash_lift * (.34 * ln) * k[:, 0] ** 1.35
-        c0 = lerp(core, srgb("#7b6a74"), light); cc = lerp(c0, lerp(edge, srgb("#8d7b84"), light), k ** 1.5 * .8)
-        o = len(X)
-        strip(c - m * hw, c + m * hw, lift, lift, cc, cc)
-        FREE.append((o, len(X), root, np.repeat(c[:, 0] - root[0], 2), np.repeat(lift, 2)))
-
-    def bend_up(d):
-        q = d
-        if b:
-            q = lerp(q, np.array([d[0] * .9, -abs(d[1]) * 1.05 - .10 * abs(d[0])]), b)
-        if j:
-            q = lerp(q, np.array([d[0] * .95, d[1] * .72]), j)
-        if wk:
-            q = lerp(q, np.array([d[0], d[1] * .40]), wk)
-        return q
-    for p0, p1, p2, w0, light in U_STROKES:
-        s0 = float(np.clip(TR(p0)[0], 0, 1.0))
-        root = lid_frame(U, s0) + [0, float(np.interp(s0, s, th)) * lerp(.5 if light < .5 else .8, .1, b)]
-        hair((p0, p1, p2), root, FP.lash_wing if s0 > .85 else lerp(FP.lash_spike, .80, b), w0, light, 1.2, bend_up)
-    # 帯の上の縁をぼかす短い毛（帯がべた塗りの線に見えないように）
-    r = np.random.default_rng(11)
-    for s0 in np.linspace(.10, 1.0, 0):                                                   # 睡蓮の絵は帯の縁がなめらかなので、短い毛は生やさない
-        s0 = float(np.clip(s0 + r.uniform(-.012, .012), 0, 1))
-        a = np.radians(np.interp(s0, [0, .25, .5, .75, 1], [118, 104, 84, 58, 30]) + r.uniform(-13, 13))
-        ln, p = r.uniform(34, 66) * np.interp(s0, [.1, .3, 1], [.6, 1, 1.25]), np.array([150 + 980 * s0, 0.0])
-        q1, q2 = p + ln * .52 * np.array([np.cos(a) * .7, -np.sin(a)]), p + ln * np.array([np.cos(a), -np.sin(a) * .92])
-        root = lid_frame(U, s0) + [0, float(np.interp(s0, s, th)) * lerp(.72, .1, b)]
-        hair((p, q1, q2), root, 1.0, r.uniform(13, 22), r.uniform(.1, .6), 1.25, bend_up, n=5)
-    # 下まぶたの粘膜: 白目と肌の間の桃色の縁。目頭で広がる
-    s = np.linspace(-.02, 1.0, 26)
-    P = lid_frame(L, s)
-    t = np.interp(s, [-.02, .06, .2, .6, .9, 1], [.10, 1.1, .75, .80, .95, .3]) * (1 - .9 * shut)
-    wl = lerp(srgb("#d3a29b"), srgb("#9c6f6c"), smoothstep(.55, 1, s)[:, None])
-    strip(P + [0, -.10], P + np.stack([0 * t, t], 1), np.full(26, .35), np.full(26, .15), wl, lerp(wl, srgb("#efd8d3"), .45))
-    strip(P + [0, -.60], P + [0, -.10], np.full(26, .12), np.full(26, .35), np.tile(srgb("#e6c3bd"), (26, 1)), wl)              # 肌の上まで伸ばして、下から見たときに白目の線がのぞかないようにする
-    # 下まつげ
-    s = np.linspace(.16, 1.0, 20)
-    P = lid_frame(L, s)
-    t = np.interp(s, [.16, .28, .5, .8, .92, 1.0], [.0, .13, .22, .42, .85, 1.0 * FP.lash_thick]) * (1 - .8 * shut)
-    lc = lerp(srgb("#a98582"), lerp(core, edge, .45), smoothstep(.55, 1.0, s)[:, None])
-    strip(P + np.stack([0 * t, -t], 1), P + np.stack([0 * t, .15 * smoothstep(.16, .30, s)], 1), np.full(20, .32), np.full(20, .55), lc, lc)
-    for p0, p1, p2, w0, light in L_STROKES:
-        s0 = float(np.clip(TR(p0)[0], 0, 1.0))
-        hair((p0, p1, p2), lid_frame(L, s0) + [0, -.1], FP.lash_lower * (1 - .6 * shut), w0, light, .8, lambda d: d)
-    # 二重線
-    c = resample(cv["crease" + name[3:]], 22)
-    t = (.62 * FP.crease_w * np.sin(np.linspace(.12, np.pi - .05, 22)) ** .6 * (1 - .25 * shut) + .02)[:, None]
-    cc = np.tile(srgb("#7a5d62"), (22, 1))
-    strip(c - [0, 1] * t / 2, c + [0, 1] * t / 2, np.full(22, .5), np.full(22, .5), cc, cc)
-    # 二重線の上の浅いしわ
-    c2 = c + np.stack([(c[:, 0] - 38) * .05, 2.7 + .5 * np.sin(np.linspace(0, np.pi, 22))], 1)
-    t2 = t * .55
-    cc = lerp(srgb(FP.skin), srgb("#a48a8c"), (.75 * np.sin(np.linspace(.15, np.pi - .15, 22)) ** .7)[:, None])
-    strip(c2 - [0, 1] * t2 / 2, c2 + [0, 1] * t2 / 2, np.full(22, .45), np.full(22, .45), cc, cc)
-
-    X = np.array(X) * [side, 1]
-    V = face.sk.on_face(X, np.array(LIFT))
-    # 毛先は顔に沿わせず、根元から外へ張り出させる（斜めや横から見ても長さが変わらない）
-    R0 = face.sk.on_face(np.array([f[2] for f in FREE]) * [side, 1], 0.0)
-    for (a, z, _, dx, lf), r0 in zip(FREE, R0):
-        y = r0[1] + .50 * np.maximum(dx, 0) - lf
-        near = face.sk.on_face(X[a:z], .7)[:, 1]
-        V[a:z] = np.stack([X[a:z, 0], np.minimum(y, near), X[a:z, 1]], 1)
-    V[:, 1] -= .9 * shut * np.exp(-((np.abs(X[:, 0]) - 38) / 15) ** 2)
-    if side < 0:
-        F = [f[::-1] for f in F]
-    return V, F, np.array(COL)
 
 
 def split_folds(F, UV, base, keys, r=9.0):
@@ -236,23 +92,6 @@ def brow_mesh(face, e, side):
 
 # ---------------------------------------------------------------- 眼球（独立オブジェクト）
 # 白目・虹彩・縁・瞳孔・光を別々のメッシュにする。色は頂点カラーで持ち、顔のテクスチャには混ぜない
-EYE_PARTS = ("Sclera", "Iris", "Pupil", "Ring", "Light")
-EYE_LIFT = dict(Sclera=0.0, Iris=.45, Pupil=.62, Ring=.75, Light=1.0)       # 眼球面から前へ出す量
-
-
-def disc_mesh(P, col, side, lift, F):
-    """目の局所座標 P（虹彩の中心が原点、半径 1）の面を眼球の上へ載せる"""
-    x, z = IRIS["x"] * side + P[:, 0] * IRIS["r"], IRIS["z"] + P[:, 1] * IRIS["r"] * FP.iris_tall
-    V = np.stack([x, eye_ball(x * side, z) - lift, z], 1)
-    if vertex_normals(V, F)[:, 1].mean() > 0:
-        F = [f[::-1] for f in F]
-    return V, F, np.clip(col, 0, 1)
-
-
-def ring_grid(rr, n):
-    a = np.linspace(0, 2 * np.pi, n, endpoint=False)
-    P = np.array([(q * np.cos(t), q * np.sin(t)) for q in rr for t in a])
-    return P, grid_faces(len(rr), n, wrap=True)
 
 
 def fan(P):
@@ -261,94 +100,14 @@ def fan(P):
     return np.vstack([P, P.mean(0)]), [(k, (k + 1) % n, n) for k in range(n)]
 
 
-def eye_pivot(side=1):
-    """視線を動かすときの回転中心 (mm)。眼球面は真球ではないので、虹彩が白目に沈まない曲率中心を最小二乗で求める"""
-    from scipy.optimize import least_squares
-    P = IRIS["r"] * ring_grid(np.array([.05, .5, .95]), 24)[0]; x, z = IRIS["x"] + P[:, 0], IRIS["z"] + P[:, 1]
-    V = np.stack([x, eye_ball(x, z), z], -1); c = np.array([IRIS["x"], eye_ball(IRIS["x"], IRIS["z"]), IRIS["z"]])
-    def res(p):
-        R = np.linalg.norm(c - p)
-        return np.concatenate([(lambda W: eye_ball(W[:, 0], W[:, 2]) - W[:, 1])((V - p) @ rot("z", np.degrees(a / R)).T @ rot("x", np.degrees(b / R)).T + p) for a in (-4, 0, 4) for b in (-2, 0, 2)])
-    p = least_squares(res, c + [-36, 71, -3]).x
-    return p * [side, 1, 1]
-
-
-def eye_meshes(side):
-    """片目ぶんの {部品: (V, F, 頂点カラー)}"""
-    top, mid, low, ring = map(srgb, (FP.iris_top, FP.iris_mid, FP.iris_low, FP.iris_ring))
-    out = {}
-    # 白目: 眼球面のうち、開口部より少し広い範囲
-    nx, nz = 41, 23
-    up, lo = spline(EYE_UP, 80), spline(EYE_LO, 80)
-    xs = np.linspace(up[0, 0] - 2.2, up[-1, 0] + 1.2, nx)
-    hi = np.interp(xs, up[:, 0], up[:, 1]) + 3.2
-    lw = np.interp(xs, lo[:, 0], lo[:, 1]) - 2.4
-    X = np.tile(xs, (nz, 1)); Z = lw + (hi - lw) * np.linspace(0, 1, nz)[:, None]
-    Yb = eye_ball(X, Z)
-    V = np.stack([X * side, Yb, Z], -1).reshape(-1, 3)
-    d = (np.interp(X, up[:, 0], up[:, 1]) - Z).ravel(); x = X.ravel(); z = Z.ravel()
-    c = np.tile(srgb("#ebe8ec"), (len(x), 1))
-    def mix(c, col, m):
-        m = np.clip(m, 0, 1)[:, None]; return c * (1 - m) + srgb(col) * m
-    t = (x - up[0, 0]) / (up[-1, 0] - up[0, 0])
-    c = mix(c, "#cdc8d1", .55 * smoothstep(.55, 1.0, t))
-    c = mix(c, "#a19aaa", .80 * smoothstep(5.0, .4, d))
-    c = mix(c, "#665f70", .55 * smoothstep(2.2, .0, d))
-    c = mix(c, "#d8b4b0", .75 * smoothstep(.16, .0, t))
-    c = mix(c, "#c5a4a4", .55 * smoothstep(.90, 1.0, t))
-    F = grid_faces(nz, nx, flip=side < 0)
-    if vertex_normals(V, F)[:, 1].mean() > 0:
-        F = [f[::-1] for f in F]
-    out["Sclera"] = (V, F, c)
-    # 虹彩: 表情シートの「見開き」の虹彩（全体が見えている唯一の絵）を、そのまま円盤に貼る
-    P, F = ring_grid(np.concatenate([[.02], np.linspace(.12, 1.0, 13)]), 96)
-    V, F, c = disc_mesh(P, np.ones((len(P), 3)), side, EYE_LIFT["Iris"], F)
-    out["Iris"] = (V, F, c, .5 + P * .5 * [1, 1])
-    return out
-    # 瞳孔: 上は暗部へ溶け、下は丸くすぼまる多角形
-    q = np.array([(.0, -.40), (.13, -.34), (.24, -.20), (.30, .02), (.29, .22), (.18, .36), (0, .40),
-                  (-.18, .36), (-.29, .22), (-.30, .02), (-.24, -.20), (-.13, -.34)]) * FP.pupil
-    P, F = fan(spline(q, 36, closed=True) + [0, -.03])
-    n = len(P) - 1
-    halo, _ = fan((P[:n] - P[n]) * 1.22 + P[n])
-    A = np.vstack([halo, P]); F2 = F + [tuple(i + n + 1 for i in f) for f in F]
-    c = np.vstack([np.tile(lerp(mid, srgb("#7e1a27"), .75), (n + 1, 1)), lerp(srgb("#451019"), srgb("#a02433"), .9 * blob(P[:, 0], P[:, 1], .02, -.20, .20, .13)[:, None])])
-    fade = smoothstep(.10, .42, A[:, 1])[:, None]
-    c = c * (1 - fade) + top * .80 * fade
-    V, F2, c = disc_mesh(A, c, side, EYE_LIFT["Pupil"], F2)
-    V[n + 1:, 1] -= .08
-    out["Pupil"] = (V, F2, c)
-    # 縁: 左右と上は太く、下は細く明るい
-    P, F = ring_grid(np.array([.01, .5, 1.0]), 64)
-    a = np.arctan2(P[:, 1], P[:, 0]); k = np.round(np.hypot(*P.T), 1)
-    lowk = smoothstep(-.25, -.85, np.sin(a))
-    inner = lerp(.875, .935, lowk)
-    P = np.stack([np.cos(a), np.sin(a)], 1) * (inner + (1.0 - inner) * k)[:, None]
-    c = lerp(ring, lerp(ring, mid, .45), lowk[:, None])
-    out["Ring"] = disc_mesh(P, c, side, EYE_LIFT["Ring"], F)
-    # 光: 主ハイライトと、画面左の縁を横切る光
-    Vs, Fs = [], []
-    for dx, dz, rx, rz in ((FP.hl_x, FP.hl_z, FP.hl_r, FP.hl_r * 1.08), (-FP.iris_r * .80, -FP.iris_r * .26, 1.95, .78)):
-        a = np.linspace(0, 2 * np.pi, 20, endpoint=False)
-        P, F = fan(np.stack([dx + np.cos(a) * rx, dz + np.sin(a) * rz], 1) / IRIS["r"] / [1, FP.iris_tall])
-        Fs += [tuple(i + sum(map(len, Vs)) for i in f) for f in F]; Vs.append(P)
-    P = np.vstack(Vs)
-    out["Light"] = disc_mesh(P, np.ones((len(P), 3)), side, EYE_LIFT["Light"], Fs)
-    return out
-
-
 # ---------------------------------------------------------------- assemble
 def build(face):
     """顔まわりの部品を {名前: Mesh} で返す（単位 m）"""
-    parts = {k: Mesh(k) for k in ("Suiren_Head", "Suiren_Lashes", "Suiren_Brows", "Suiren_Mouth", "Suiren_MouthLine", "Suiren_Ears")}
-    # 目を先に置く。顔の表面 (Skull.fit_eye) はこの面に沿って作られる
-    for side, tg in ((1, "L"), (-1, "R")):
-        for k, (V, F, c, *uv) in eye_meshes(side).items():
-            m = parts[f"Suiren_Eye_{tg}_{k}"] = Mesh(f"Suiren_Eye_{tg}_{k}")
-            m.add(V * MM, F, uv=uv[0] if uv else None, color=c, tag=tg)
+    parts = {k: Mesh(k) for k in ("Suiren_Head", "Suiren_Brows", "Suiren_Mouth", "Suiren_MouthLine", "Suiren_Ears")}
+    parts.update(eyes.build(face))
     exprs = {"": ex()}
     exprs.update({k: ex(**v) for k, v in EXPR.items()})
-    sol = {k: face.head_points(e) for k, e in exprs.items()}
+    sol = {k: face.head_points(e) for k, e in exprs.items() if not eye_affecting(e)}
     P0, cv0, _ = sol[""]
     face.rest = P0
     neck = face.neck_points(P0[-1], P0[-2])
@@ -391,11 +150,11 @@ def build(face):
             q = P[loop[:, 0], loop[:, 1]]
             c = q.mean(0)
             if name == "mouth":
-                # 口の中は唇の縁からつながった袋。上下に広がってから奥で閉じる
+                # 口の中は唇の縁からつながった袋。上下に広がってから奥で閉じる。側面が正面から見て真横を向くと、描画の誤差で頬に点が出るので、奥ほどすぼめる
                 k = np.sqrt(np.clip(1 - np.concatenate([np.linspace(-1, 1, len(up)), np.linspace(1, -1, len(lo))[1:-1]]) ** 2, 0, 1))
                 dz = np.stack([0 * k, 0 * k, np.where(np.arange(len(q)) < len(up), 5.0, -6.0) * k], 1)
                 inn = q + (q - c) * [.04, 0, .04] + [0, 4.2, 0]
-                return np.stack([q, inn, inn + (q - c) * [.22, 0, 0] + [0, 3.0, 0] + dz, inn + (q - c) * [.22, 0, 0] + [0, 14, 0] + dz,
+                return np.stack([q, inn, inn + (q - c) * [.22, 0, 0] + [0, 3.0, 0] + dz, inn + (q - c) * [-.12, 0, 0] + [0, 14, 0] + dz * .55,
                                  c + (q - c) * [.55, 0, .55] + dz * .5 + [0, 25, 0]])
             else:
                 d = unit(np.array([-.25 * np.sign(c[0]), 1, 0]))
@@ -428,14 +187,8 @@ def build(face):
     H.ow = ow
     V, F, c = mouth_line(face, P0, ex())
     parts["Suiren_MouthLine"].add(V * MM, F, color=c, keys={k: mouth_line(face, sol[k][0], e)[0] * MM for k, e in exprs.items() if k and e["mouth"]})
-    # まつげと眉
+    # 眉と耳
     for side in (1, -1):
-        V, F, c = lash_mesh(face, cv0, ex(), side)
-        ks = {}
-        for k, e in exprs.items():
-            if k and eye_affecting(e):
-                ks[k] = lash_mesh(face, sol[k][1], e, side)[0] * MM
-        parts["Suiren_Lashes"].add(V * MM, F, color=c, keys=ks)
         V, F, c = brow_mesh(face, ex(), side)
         ks = {k: brow_mesh(face, e, side)[0] * MM for k, e in exprs.items() if k and (e["brow"] or e["joy"])}
         parts["Suiren_Brows"].add(V * MM, F, color=c, keys=ks)
@@ -542,15 +295,6 @@ def texels(face, s):
     f = RegularGridInterpolator((vn[::-1], th0), GN[::-1], bounds_error=False, fill_value=None)
     P[ns] = f(np.stack([Vv[ns], th[ns]], 1))
     return P, ns, th
-
-
-def head_radius(face, nu=240, nv=180):
-    """頭の中心から見た、方向ごとの表面までの距離 (mm)。揺れた髪が顔に埋まらないように、ブラウザが使う表。行は真下から真上、列は左右 -180..180 度"""
-    from scipy.interpolate import griddata
-    P = face.sk.surf(*np.meshgrid(np.linspace(-180, 180, 361), np.linspace(-90, 90, 361))).reshape(-1, 3); d = P - HC; r = np.linalg.norm(d, axis=1); th, ph = face.sk.ang(d)
-    T = np.concatenate([th - 360, th, th + 360]); k = np.abs(T) < 200; Q = np.stack([T, np.tile(ph, 3)], 1)[k]; r = np.tile(r, 3)[k]
-    g = np.meshgrid((np.arange(nu) + .5) / nu * 360 - 180, (np.arange(nv) + .5) / nv * 180 - 90); a = griddata(Q, r, tuple(g), "linear")
-    return np.where(np.isnan(a), griddata(Q, r, tuple(g), "nearest"), a)
 
 
 def facing_up(P):

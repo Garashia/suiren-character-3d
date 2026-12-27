@@ -6,7 +6,7 @@ import { light, hairView } from './toon.js';
 import { Rig } from './rig.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
-const FACE = { Neutral: {}, Smile: { Smile: 1.7, HalfLid: .3, BrowUp: .35 }, Joy: { Joy: 1, Laugh: .8, BrowUp: .5 }, Calm: { HalfLid: 1.15, Smile: .5 }, Wink: { Wink_L: 1, Smile: 1.6, BrowUp: .3 }, Angry: { BrowAngry: 1.8, EyeAngry: 1.1, Frown: 1.5 }, Sad: { BrowSad: 1.9, EyeSad: 1.2, Frown: 1.4 }, Surprise: { Wide: 1, BrowUp: 1.3, O: .8 }, Talk: {} };
+const FACE = { Neutral: {}, Smile: { Smile: 1.7, HalfLid: .3, BrowUp: .35 }, Joy: { Joy: 1, Laugh: .8, BrowUp: .5 }, Calm: { HalfLid: 1.15, Smile: .5 }, Wink: { Wink_L: 1, Smile: 1.6, BrowUp: .3 }, Angry: { BrowAngry: 1.8, EyeAngry: 1.1, Frown: 1.5 }, Sad: { BrowSad: 1.9, EyeSad: 1.2, Frown: 1.4 }, Surprise: { Wide: 1, BrowUp: 1.3, O: .8 }, Vacant: { Vacant: 1, BrowSad: .7 }, Talk: {} };
 const VIEW = { full: [[0, .93, 0], 5.15, 0, 2], bust: [[0, 1.42, 0], 2.05, 0, 0], face: [[0, 1.60, 0], .98, 0, 0], side: [[0, .93, 0], 5.15, 90, 2], back: [[0, .93, 0], 5.15, 180, 2] };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer: coarse)').matches;
 const S = { face: 'Neutral', sway: !still, look: !still, spin: false, wind: false, gaze: [0, 0], aim: [0, 0] };
@@ -33,13 +33,14 @@ async function start() {
   addEventListener('pointermove', (e) => { if (!S.look) return; const r = stage.getBoundingClientRect(); S.aim = [THREE.MathUtils.clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), THREE.MathUtils.clamp(-((e.clientY - r.top) / r.height * 2 - .5), -1, 1)]; }, { passive: true });
   const hq = new THREE.Quaternion(), hi = rig.b.Head.q.clone().invert(), hf = new THREE.Vector3(), hp = new THREE.Vector3();
   const headAz = () => { const h = rig.b.Head.o; h.getWorldPosition(hp); hf.set(0, 0, 1).applyQuaternion(h.getWorldQuaternion(hq).multiply(hi)); const a = (Math.atan2(cam.position.x - hp.x, cam.position.z - hp.z) - Math.atan2(hf.x, hf.z)) * 180 / Math.PI; return ((a + 540) % 360) - 180; };
-  const cur = {}; let last = performance.now(), T = 0, blink = 2.2, talk = 0; const wind = new THREE.Vector3(), keys = new Set(m.morphs.flatMap((o) => Object.keys(o.morphTargetDictionary)));
+  const cur = {}; let last = performance.now(), T = 0, blink = 2.2, talk = 0; const wind = new THREE.Vector3(), keys = new Set([...m.morphs.flatMap((o) => Object.keys(o.morphTargetDictionary)), ...Object.values(FACE).flatMap(Object.keys)]);
   const tick = (now) => {
     const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
     if (goal) { const k = 1 - Math.exp(-dt * 5.5); cam.position.lerp(goal.p, k); ctl.target.lerp(goal.t, k); if (cam.position.distanceTo(goal.p) < .004) goal = null; }
     ctl.autoRotate = S.spin; ctl.autoRotateSpeed = 1.6; ctl.update(dt);
     // カメラが正面から外れたら、視線を追わせない
-    const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z), f = S.look ? THREE.MathUtils.smoothstep(Math.cos(az), .35, .8) : 0; for (const i of [0, 1]) S.gaze[i] += (S.aim[i] * f - S.gaze[i]) * (1 - Math.exp(-dt * 5)); light.uGaze.value.set(S.gaze[0] * .0024, S.gaze[1] * .0012);
+    const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z), f = S.look ? THREE.MathUtils.smoothstep(Math.cos(az), .35, .8) * (1 - (cur.Vacant || 0)) : 0;            // 虚ろな時は、こちらを見ない
+    for (const i of [0, 1]) S.gaze[i] += (S.aim[i] * f - S.gaze[i]) * (1 - Math.exp(-dt * 5)); light.uGaze.value.set(S.gaze[0] * .0024, S.gaze[1] * .0012);
     const w = S.wind ? 1 : .12; wind.set((Math.sin(T * 1.1) + .6 * Math.sin(T * 2.7 + 1)) * 5 * w, 0, (.9 + Math.sin(T * .8)) * 3.5 * w);
     rig.update(dt, T, { idle: S.sway ? 1 : 0, look: S.gaze, wind: S.sway || S.wind ? wind : wind.set(0, 0, 0) });
     const to = { ...FACE[S.face] }; if (S.face === 'Talk') { talk += dt; const q = ['A', 'I', 'U', 'E', 'O'], i = Math.floor(talk * 5.2) % 5, e = Math.sin((talk * 5.2 % 1) * Math.PI); to[q[(i * 3) % 5]] = .85 * e; }

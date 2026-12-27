@@ -422,8 +422,7 @@ class Face:
             return int(j[np.argmin(np.abs(P[j, 0] - x))])
         r0 = row_at(1544.6) - self.EH // 2
         c0 = col_at(38.0) - self.EW // 2
-        self.holes["eye_l"] = (r0, c0, self.EH, self.EW)
-        self.holes["eye_r"] = (r0, 2 * mid - c0 - self.EW, self.EH, self.EW)
+        # 目は絵を貼るので穴を開けない（eyes.py）。眼球に沿う丸みは Skull.fit_eye が作る
         P = self.sk.surf(TH[:, mid], PH[:, mid])
         rm = int(np.argmin(np.abs(P[:, 2] - 1488.6))) - self.MH // 2
         self.holes["mouth"] = (rm, mid - self.MW // 2, self.MH, self.MW)
