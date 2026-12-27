@@ -15,9 +15,10 @@ from .hair_side import paint as paint_sides, strip
 # 絵ごとの、向き（度）・頭の軸の x・あご先の y・1 画素の mm・切り出す範囲・毛束の絵へ置く倍率と場所
 U = .867; K = .473
 VIEWS = dict(F=(0, 611.7, 746, U, (430, 445, 760, 805), 4, (8, 8)), R=(-30, 218.0, 746, U, (50, 445, 370, 805), 4, (1344, 8)), L=(28, 994.0, 746, U, (825, 445, 1145, 805), 4, (2640, 8)),
-             SR=(-90, 395.0, 527, K, (0, -40, 700, 600), 1.7, (8, 1480)), B=(180, 358.0, 527, K, (0, -40, 700, 600), 1.7, (1224, 1480)), SL=(90, 319.0, 527, K, (0, -40, 700, 600), 1.7, (2440, 1480)))      # 後ろの 3 枚は hair_side.py が描く
+             SR=(-90, 395.0, 527, K, (0, -40, 700, 600), 1.7, (8, 1480)), B=(180, 358.0, 527, K, (0, -40, 700, 600), 1.7, (1224, 1480)), SL=(90, 319.0, 527, K, (0, -40, 700, 600), 1.7, (2440, 1480)),
+             BR=(-137, 379.0, 527, K, (0, -40, 700, 600), 1.7, (1524, 2592)), BL=(137, 321.0, 527, K, (0, -40, 700, 600), 1.7, (2740, 2592)))      # 横と後ろの 5 枚は hair_side.py が描く
 DOME = (88, -50)                                            # 髪の面の、上下の範囲（度）
-AW, AH = 4096, 3328                                         # 毛束の絵の大きさ
+AW, AH = 4096, 3696                                         # 毛束の絵の大きさ
 STRIP = {"purple": 0, "cream": 1, "teal": 2, "under": 3}; SX0, SW1, SY, SH = 8, 376, 2592, 720
 
 
@@ -82,14 +83,14 @@ FLY = {"F": [([(646, 495), (634, 466), (605, 454.6), (560, 463), (505, 492), (47
        "R": [([(272, 498), (215, 462), (150, 478), (100, 520), (74, 565), (58, 606), (69, 628)], .9), ([(70, 620), (60, 655), (72, 674)], .8)],        "L": [([(996, 498), (1050, 472), (1100, 505), (1135, 560), (1148, 610), (1138, 648)], .9)]}
 
 
-VID = dict(F=0, R=1, L=2, SR=3, B=4, SL=5)                    # 毛束がどの絵から来たか（6 はどの向きでも見せる束）
+VID = dict(F=0, R=1, L=2, SR=3, B=4, SL=5, BR=6, BL=7)                    # 毛束がどの絵から来たか（6 はどの向きでも見せる束）
 
 
 _MASK = {}
 
 
 def masks():
-    """絵から髪だけを抜く。返すのは、切り出した絵と、髪の濃さ 0..1。横と後ろの 3 枚は、Hair が描いてから加える"""
+    """絵から髪だけを抜く。返すのは、切り出した絵と、髪の濃さ 0..1。横と後ろの 5 枚は、Hair が描いてから加える"""
     from .sheets import up
     if _MASK:
         return _MASK
@@ -103,13 +104,14 @@ def masks():
         w = np.isin(l, np.where((size >= 40) & (near > 18) & (size < 26000) & (low < 632) & ~((rim < .70) & (near < 45)))[0]) & (l > 0); out = ext | (np.isin(l, np.where(size >= 40)[0]) & (l > 0) & ~w); far = distance_transform_edt(~out); c |= w | (np.isin(l, np.where(size < 40)[0]) & (l > 0)); a = a * lerp(1, np.array([.985, .955, .93]), gaussian_filter(w.astype(float), 1.5)[..., None])
         c &= ~((m < .35) & (far < 13)); m = np.maximum(m, gaussian_filter(c.astype(float), .8) > .5)
         dk = np.abs(np.asarray(im.crop(tuple(int(q * s) for q in b)).convert("RGB"), float) / 255 - 1).max(-1); halo = binary_propagation(out, mask=out | ((dk < .045) & (far < 10))); halo = binary_dilation(halo, iterations=2) & (dk < .38) & ~out; _, (iy, ix) = distance_transform_edt((dk < .38) | out, return_indices=True)          # 線の外側の白いにじみは、線の色の半透明に直す
-        a = np.where(halo[..., None], a[iy, ix], a); m = np.where(halo, np.minimum(m, np.clip(dk / .42, 0, 1)), m); _MASK[v] = (a, m)          # 毛先どうしのすき間に残る背景の白は抜く
+        a = np.where(halo[..., None], a[iy, ix], a); m = np.where(halo, np.minimum(m, np.clip(dk / .42, 0, 1)), m)          # 毛先どうしのすき間に残る背景の白は抜く
+        y = np.arange(len(m))[:, None] / s + b[1]; red = smoothstep(.05, .14, a[..., 0] - a[..., 1]) * smoothstep(580, 530, y); a = lerp(a, a.mean(-1, keepdims=True) * [1.02, .95, 1.07], red[..., None]); _MASK[v] = (a, m)          # 頭頂の後れ毛の赤は、見下ろすと引き伸ばされて赤い筋になるので、髪の線の色にする
     return _MASK
 
 
 class Shell:
     MF = [(-8, 1696), (-34, 1690), (-62, 1676), (-84, 1656), (-98, 1632), (-104, 1604), (-105, 1575), (-103, 1545), (-99, 1518), (-94, 1492), (-86, 1466)]          # 正中線の前
-    MB = [(25, 1700), (60, 1694), (96, 1676), (125, 1648), (143, 1612), (151, 1575), (152, 1545), (146, 1518), (130, 1494), (110, 1472), (94, 1450), (84, 1428)]   # 後ろ（全身図の側面から）
+    MB = [(25, 1699), (60, 1693), (96, 1677), (125, 1648), (143, 1612), (151, 1575), (152, 1545), (146, 1518), (130, 1494), (110, 1472), (94, 1450), (84, 1428)]   # 後ろ（全身図の側面から）
 
     def __init__(self, sk):
         self.sk = sk; pts = [(4, 12 + (y - 12) * .92, z) for y, z in self.MF] + [(0, y, z) for y, z in self.MB]; self.ext = {}
@@ -126,6 +128,17 @@ class Shell:
                 for q in (u0, u1):
                     P = C + R_ * (q - c); pts.append((P[0], P[1], z))
             self.ext[v] = np.array(e)
+        # 後頭部と頭頂の丸み。正中線の点だけで後ろを決めると、中央が尾根のように尖る。高さごとに、幅と奥行きに合う丸い断面を置く
+        F_ = self.ext["F"]; F_ = F_[np.argsort(F_[:, 0])]; my, mz = np.array(self.MB).T; o = np.argsort(mz)
+        for z in (1645, 1625, 1600, 1575, 1550, 1528, 1508):
+            D = np.interp(z, mz[o], my[o]) - C[1]
+            for f in (18, 36, 54):
+                s, c = np.sin(np.radians(f)) ** (2 / 2.25), np.cos(np.radians(f)) ** (2 / 2.25)
+                for i, k in ((1, -1), (2, 1)):
+                    pts.append((k * s * abs(np.interp(z, F_[:, 0], F_[:, i])), C[1] + c * D, z))
+        for y in (25, 45, 70, 95):
+            for x in (16, 32, 48):
+                pts += [(k * x, y, np.interp(y, my, mz) - x * x / 2 / 78) for k in (-1, 1)]
         for a in (-90, -45, 0, 45, 90, 135, 180, -135):                                      # 首まわりの下端
             pts.append((np.sin(np.radians(a)) * 70, 22 - np.cos(np.radians(a)) * 74, 1428))
         d = np.array(pts, float) - C; r = np.linalg.norm(d, axis=1)
@@ -220,7 +233,7 @@ class Hair:
 
     def build(self):
         r = self.rng
-        side = lambda a: "cream" if 0 <= a < 176 else "purple"
+        side = lambda a: "cream" if a >= 0 or a < -128 else "purple"
         wrap = lambda a: (a + 180) % 360 - 180
         nape = lambda a: np.interp(abs(a), [70, 100, 125, 150, 180], [1540, 1492, 1462, 1444, 1436])
         # 内側: 隙間を埋める暗い束。耳の所は、耳の上で止める
@@ -229,7 +242,7 @@ class Hair:
             self.put(self.down(a, z, .70, .45 if abs(a) < 112 else .55, bend=r.uniform(-.1, .1), el0=22), 30, "under", layer=1, shade=.90, thick=.10, tip=r.uniform(-2, 2), hook=r.uniform(-6, 6))
         # 襟足: 首の横から後ろへ、外へはねる束。横のものは、正面からも首の両わきに見える
         for a in np.concatenate([np.linspace(108, 252, 17), [116, 122, 129, 137, 244, 238, 231, 223]]):
-            a = wrap(a + r.uniform(-2, 2)); near = abs(a) < 142; z = (1408 if near else 1424) + r.uniform(-4, 30); s = "under" if r.random() < .7 else side(a)
+            a = wrap(a + r.uniform(-2, 2)); near = abs(a) < 142; z = (1438 if near else 1446) + r.uniform(-4, 22); s = "under" if r.random() < .7 else side(a)
             top = self.sh.at(Skull.dir(a, -8), .78)[0]; d = Skull.dir(a, 0); rad = 57 if near else 64; end = np.array([d[0] * rad * 1.02, 24 + d[1] * rad, z]); mid = (top + end) / 2 - d * 9
             P = spline(np.array([top, mid, lerp(mid, end, .6) - d * 2, end + d * r.uniform(2, 12)]), 40)
             self.put(P, r.uniform(13, 21), s, layer=1, shade=r.uniform(.92, 1), thick=.22, hook=r.uniform(6, 15) * r.choice([-1, 1]), root=.6)
@@ -255,7 +268,7 @@ class Hair:
         """絵を載せる面。頬骨より上は頭の丸みに沿わせ、下は少し内向きの直線で垂らす。丸みに貼り付けたまま横から見ると、凹凸の分だけ束が左右に波打って見える"""
         if v not in self._hang:
             _, _, _, k, b, _, _ = VIEWS[v]; st = 5.0 if v in "FRL" else 10.0; xs, ys = np.arange(b[0], b[2] + .1, st), np.arange(b[1], b[3] + .1, st); X, Y = np.meshgrid(xs, ys); uz = px2uz(v, np.stack([X.ravel(), Y.ravel()], 1)); R_, D = axes(v)
-            f = lambda P: (P @ D).reshape(X.shape); d = f(self.cast_dome(v, uz, 2.5)); d = np.maximum(gaussian_filter(d, 1.2, mode="nearest"), d); z = uz[:, 1].reshape(X.shape); j = int(np.argmin(np.abs(z[:, 0] - 1550))); sl = np.full(X.shape, dict(SR=.34, SL=.34, B=.52).get(v, .24)); back = (uz[:, :1] * R_)[:, 1].reshape(X.shape)
+            f = lambda P: (P @ D).reshape(X.shape); d = f(self.cast_dome(v, uz, 2.5)); d = np.maximum(gaussian_filter(d, 1.2, mode="nearest"), d); z = uz[:, 1].reshape(X.shape); j = int(np.argmin(np.abs(z[:, 0] - 1550))); sl = np.full(X.shape, dict(SR=.34, SL=.34, B=.52, BR=.46, BL=.46).get(v, .24)); back = (uz[:, :1] * R_)[:, 1].reshape(X.shape)
             if v in ("SR", "SL"):                                 # 真横の絵の後ろ側は、下へ行くほど首の後ろへ回り込む。外に置くと、少し回しただけで襟足が後ろへ張り出す
                 q = np.clip(1582 - z, 0, None); turn = 1.05 * smoothstep(48, 104, back) * np.where(q < 50, q * q / 100, q - 25)          # 後頭部の丸みから、角を立てずに曲げる
             else:
@@ -276,7 +289,7 @@ class Hair:
         return R_ * uz[:, :1] + D * q[:, None] + np.array([0, 0, 1.0]) * uz[:, 1:]
 
     def sheets(self):
-        """6 方向の絵の髪を、それぞれ 1 枚の面にして外形へ載せたもの。後れ毛や毛先は絵のまま残る。その絵の向きから見たときだけ出す"""
+        """8 方向の絵の髪を、それぞれ 1 枚の面にして外形へ載せたもの。後れ毛や毛先は絵のまま残る。その絵の向きから見たときだけ出す"""
         out = Mesh("Suiren_HairView"); view, cross = [], []; self.uvs = []
         for v, (_, m) in masks().items():
             _, x0, y0, k, b, s, _ = VIEWS[v]; hi = v in "FRL"; st = 5.0 if hi else 10.0; xs, ys = np.arange(b[0], b[2] + .1, st), np.arange(b[1], b[3] + .1, st); X, Y = np.meshgrid(xs, ys); nr, nc = X.shape
@@ -287,12 +300,12 @@ class Hair:
                 for i in range(nc - 1):
                     use[j, i] = f[int((ys[j] - b[1]) * s):int((ys[j + 1] - b[1]) * s) + 1, int((xs[i] - b[0]) * s):int((xs[i + 1] - b[0]) * s) + 1].any()
             F_ = [(j * nc + i, (j + 1) * nc + i, (j + 1) * nc + i + 1, j * nc + i + 1) for j, i in zip(*np.where(use))]; idx = np.unique(np.array(F_)); mp = np.full(nr * nc, -1); mp[idx] = np.arange(len(idx)); F_ = [tuple(int(mp[i]) for i in f_) for f_ in F_]
-            c0 = np.array(P0 if v == "F" else (273, 500) if v == "R" else (991, 508) if v == "L" else (545, 12) if v == "SR" else (330, 5) if v == "B" else (262, 15), float) - [0, 25 / k * .3]; an = np.arctan2(X.ravel() - c0[0], Y.ravel() - c0[1]) / np.pi * (26 if hi else 20) + 30
+            c0 = np.array(P0 if v == "F" else (273, 500) if v == "R" else (991, 508) if v == "L" else (545, 12) if v == "SR" else (330, 5) if v in ("B", "BR", "BL") else (262, 15), float) - [0, 25 / k * .3]; an = np.arctan2(X.ravel() - c0[0], Y.ravel() - c0[1]) / np.pi * (26 if hi else 20) + 30
             Q = P[idx]; N = self.sh.normal(Q); N = unit(N * .8 + D * .35); out.add(Q * MM, F_, uv=view_uv(v, Q), color=np.tile([1, 1, 1, 0.0], (len(Q), 1))); self.uvs.append(N); view.append(np.full(len(Q), 8.0 + VID[v])); cross.append(an[idx])
         out.N = np.vstack(self.uvs); out.attr = dict(t=np.zeros(len(out.V)), view=np.concatenate(view), cross=np.concatenate(cross)); return out
 
     def plate(self):
-        """髪の表の面。6 方向の絵を、向きに応じて混ぜて 1 枚に焼いたもの（dome.png）を貼り、髪の形に抜く。束はこの上に載る"""
+        """髪の表の面。8 方向の絵を、向きに応じて混ぜて 1 枚に焼いたもの（dome.png）を貼り、髪の形に抜く。束はこの上に載る"""
         m = Mesh("Suiren_HairPlate"); nc, nr = 145, 66; A, E = np.meshgrid(np.linspace(-180, 180, nc), np.linspace(DOME[0], DOME[1], nr)); P = self.sh.at(Skull.dir(A, E).reshape(-1, 3), self.dome_q(A, E).ravel()); F_ = grid_faces(nr, nc); N = self.sh.normal(P)
         if np.cross(P[F_[0][1]] - P[F_[0][0]], P[F_[0][2]] - P[F_[0][0]]) @ N[F_[0][0]] < 0:
             F_ = [f[::-1] for f in F_]
@@ -307,9 +320,9 @@ class Hair:
         A, E = np.meshgrid((np.arange(w) + .5) / w * 360 - 180, DOME[0] + (np.arange(h) + .5) / h * (DOME[1] - DOME[0])); s = 4; P = self.sh.at(Skull.dir(A[::s, ::s], E[::s, ::s]).reshape(-1, 3), self.dome_q(A[::s, ::s], E[::s, ::s]).ravel())
         import cv2
         big = lambda q: cv2.resize(q.reshape(h // s, w // s).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); acc, al, tot = np.zeros((h, w, 3)), np.zeros((h, w)), np.zeros((h, w)) + 1e-6; src = filled()
-        for v, c0, c1 in (("F", -15, 15), ("R", -68, -15), ("L", 15, 68), ("SR", -138, -68), ("SL", 68, 138), ("B", 138, 222)):
+        for v, c0, c1 in (("F", -15, 15), ("R", -68, -15), ("L", 15, 68), ("SR", -112, -68), ("SL", 68, 112), ("BR", -160, -112), ("BL", 112, 160), ("B", 160, 200)):
             R_, _ = axes(v); _, x0, y0, k, box, sc, _ = VIEWS[v]; a, m = src[v]; x, y = big((warp(v, P @ R_ / k + x0, P[..., 2], True) - box[0]) * sc), big((y0 - (P[:, 2] - 1447) / k - box[1]) * sc)
-            aa = np.where(A < -138, A + 360, A) if v == "B" else A; fd = 5; ww = smoothstep(c0 - fd, c0 + fd, aa) * smoothstep(c1 + fd, c1 - fd, aa)
+            aa = np.where(A < 0, A + 360, A) if v == "B" else A; fd = 5; ww = smoothstep(c0 - fd, c0 + fd, aa) * smoothstep(c1 + fd, c1 - fd, aa)
             im = cv2.remap(np.dstack([a, m]).astype(np.float32), x, y, cv2.INTER_AREA if v in "FRL" else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); acc += im[..., :3] * ww[..., None]; al += im[..., 3] * ww; tot += ww
         tri = np.abs((A / 13 + .35 * np.sin(A / 17)) % 1 - .5) * 2; al = al * smoothstep(-.8, .8, E - (DOME[1] + 1.5 + 15 * tri ** 1.3))          # 面の下端は、まっすぐ切れないよう毛先の形に
         from PIL import Image
@@ -345,7 +358,7 @@ def filled(only=None):
 
 
 def paint_views(out):
-    """6 方向の絵の髪を、形ごと抜いたもの。毛先の外は近くの髪の色で埋め、白い縁が出ないようにする"""
+    """8 方向の絵の髪を、形ごと抜いたもの。毛先の外は近くの髪の色で埋め、白い縁が出ないようにする"""
     from PIL import Image
     A = np.zeros((AH, AW, 4)); A[..., :3] = srgb("#b7adc0")
     for v, (a, m) in masks().items():

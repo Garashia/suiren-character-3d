@@ -73,7 +73,7 @@ void main() {
   { float ly = vLock.x < 9.0 ? 1.0 : vLock.x < 11.0 ? 2.0 : (vLock.x > 12.0 && vLock.x < 13.0) ? 4.0 : 3.0; vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ly * 0.004, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 次に出る絵ほど手前に置き、重なりのちらつきを防ぐ
   #endif
   #ifdef PLATE
-  { float a = abs(uAz); vec4 q = projectionMatrix * (mvPosition - vec4(0.0, 0.0, a > 50.0 && a < 134.0 ? 0.024 : 0.0, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 真横では、首へ曲げた毛束の手前に下地の面が出ないようにする
+  { float a = abs(uAz); vec4 q = projectionMatrix * (mvPosition - vec4(0.0, 0.0, a > 50.0 && a < 163.0 ? 0.024 : 0.0, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 真横では、首へ曲げた毛束の手前に下地の面が出ないようにする
   #endif
   #ifdef DEEP
   { vec4 q = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.004, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 口の中は奥に置き、肌の裏にある袋のふちが頬へにじむのを防ぐ
@@ -121,7 +121,7 @@ void main() {
   t *= texture2D(map, vUv0);
   #endif
   #ifdef PLATE
-  { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 130.0, far = pa * uAz < 0.0; if (sv ? (!far && abs(pa) < 74.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }       // 前髪は、向きごとの絵の面に任せる
+  { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 163.0, far = pa * uAz < 0.0 && abs(uAz) < 112.0; if (sv ? (!far && abs(pa) < 74.0) || (abs(uAz) > 112.0 && abs(pa) < 122.0 && 88.0 - 138.0 * vUv0.y < 24.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }       // 前髪は、向きごとの絵の面に任せる
   #endif
   #ifdef CUT
   float cov = clamp((t.a - 0.5) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0) * clamp(vw + (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.24 * step(vw, 0.995), 0.0, 1.0); if (cov < 0.02) discard;
@@ -178,7 +178,7 @@ void main() { if (vA < 0.02) discard;
 ${LOCK_CUT}
 if (vw < 0.6) discard;
 #ifdef PLATE
- { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 130.0, far = pa * uAz < 0.0; if (sv ? (!far && abs(pa) < 74.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }
+ { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 163.0, far = pa * uAz < 0.0 && abs(uAz) < 112.0; if (sv ? (!far && abs(pa) < 74.0) || (abs(uAz) > 112.0 && abs(pa) < 122.0 && 88.0 - 138.0 * vUv0.y < 24.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }
 #endif
 #ifdef CUT
  if (texture2D(map, vUv0).a < 0.5) discard;
@@ -231,19 +231,20 @@ export function toon(name, map, lift) {
     uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null } } });
   m.userData.style = s; return m;
 }
-// 見る角度（頭の正面から、本人の左が +。度）に合う絵の髪を出す。uView の番号は 8 正面, 9 右斜め, 10 左斜め, 11 右真横, 12 真後ろ, 13 左真横, 6 は隙間用の束。
+// 見る角度（頭の正面から、本人の左が +。度）に合う絵の髪を出す。uView の番号は 8 正面, 9 右斜め, 10 左斜め, 11 右真横, 12 真後ろ, 13 左真横, 14 右後ろ, 15 左後ろ, 6 は隙間用の束。
 // 新しい絵が出きってから前の絵を消す（両方が半分になると奥の顔が透ける）。dt を渡さなければ、すぐ切り替える
 const norm = (az) => ((az + 540) % 360) - 180;
 const pick = (az) => {
   const n = norm(az), a = Math.abs(n), left = n >= 0;
   if (a < 15) return 8;
   if (a < 57) return left ? 10 : 9;
-  if (a < 127) return left ? 13 : 11;
+  if (a < 112) return left ? 13 : 11;
+  if (a < 160) return left ? 15 : 14;
   return 12;
 };
 let zone = 0;
 const HW = new Array(16).fill(0);
-HW[7] = 1; HW[14] = 1; HW[15] = 1;
+HW[7] = 1;
 light.uView.value = HW;
 export function hairView(az, dt) {
   light.uAz.value = az; light.uView.value = HW;
@@ -251,7 +252,7 @@ export function hairView(az, dt) {
   // 境目で行ったり来たりしないよう、少し行き過ぎてから替える
   if (now || !zone || (pick(az - 2.5) !== zone && pick(az + 2.5) !== zone)) zone = pick(az);
   HW[zone] = Math.min(1, HW[zone] + k);
-  if (HW[zone] >= 1) for (let i = 8; i < 14; i++) if (i !== zone) HW[i] = Math.max(0, HW[i] - k);
+  if (HW[zone] >= 1) for (let i = 8; i < 16; i++) if (i !== zone) HW[i] = Math.max(0, HW[i] - k);
   const un = zone < 11 ? 1 : 0;
   HW[6] = un > HW[6] ? Math.min(1, HW[6] + k) : Math.max(un, HW[6] - k);
 }

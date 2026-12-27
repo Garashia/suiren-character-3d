@@ -3,14 +3,14 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadModel } from './model.js';
 import { light, hairView } from './toon.js';
-import { Rig } from './rig.js';
+import { Rig, cheat, glance } from './rig.js';
 import { Volume } from './volume.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const FACE = { Neutral: {}, Smile: { Smile: 1.7, HalfLid: .3, BrowUp: .35 }, Joy: { Joy: 1, Laugh: .8, BrowUp: .5 }, Calm: { HalfLid: 1.15, Smile: .5 }, Wink: { Wink_L: 1, Smile: 1.6, BrowUp: .3 }, Angry: { BrowAngry: 1.8, EyeAngry: 1.1, Frown: 1.5 }, Sad: { BrowSad: 1.9, EyeSad: 1.2, Frown: 1.4 }, Surprise: { Wide: 1, BrowUp: 1.3, O: .8 }, Vacant: { Vacant: 1, BrowSad: .7 }, Talk: {} };
 const VIEW = { full: [[0, .93, 0], 5.15, 0, 2], bust: [[0, 1.42, 0], 2.05, 0, 0], face: [[0, 1.60, 0], .98, 0, 0], side: [[0, .93, 0], 5.15, 90, 2], back: [[0, .93, 0], 5.15, 180, 2] };
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer: coarse)').matches;
-const S = { face: 'Neutral', sway: !still, look: !still, spin: false, wind: false, gaze: [0, 0], aim: [0, 0] };
+const S = { face: 'Neutral', sway: !still, look: true, turn: 0, eye: 0, spin: false, wind: false, gaze: [0, 0], aim: [0, 0] };
 const stage = $('#stage'), status = $('#status');
 const fail = (m) => { status.textContent = m; document.body.classList.add('nogl'); $$('[data-pose],[data-face],[data-toggle]').forEach((b) => { b.disabled = true; }); $$('[data-view]').forEach((b) => { b.disabled = !b.dataset.img; b.onclick = () => { $('#poster').src = b.dataset.img; press('[data-view]', b); }; }); };
 const press = (sel, b) => $$(sel).forEach((q) => q.setAttribute('aria-pressed', q === b));
@@ -40,10 +40,13 @@ async function start() {
     if (goal) { const k = 1 - Math.exp(-dt * 5.5); cam.position.lerp(goal.p, k); ctl.target.lerp(goal.t, k); if (cam.position.distanceTo(goal.p) < .004) goal = null; }
     ctl.autoRotate = S.spin; ctl.autoRotateSpeed = 1.6; ctl.update(dt);
     // カメラが正面から外れたら、視線を追わせない
-    const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z), f = S.look ? THREE.MathUtils.smoothstep(Math.cos(az), .35, .8) * (1 - (cur.Vacant || 0)) : 0;            // 虚ろな時は、こちらを見ない
-    for (const i of [0, 1]) S.gaze[i] += (S.aim[i] * f - S.gaze[i]) * (1 - Math.exp(-dt * 5)); light.uGaze.value.set(S.gaze[0] * .0024, S.gaze[1] * .0012);
+    const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z), f = S.look && !still ? THREE.MathUtils.smoothstep(Math.cos(az), .35, .8) * (1 - (cur.Vacant || 0)) : 0;            // 虚ろな時は、こちらを見ない
+    for (const i of [0, 1]) S.gaze[i] += (S.aim[i] * f - S.gaze[i]) * (1 - Math.exp(-dt * 5)); 
+    // 横からは、顔をカメラの側へ向ける（素直な横顔は見せない）。「こちらを見る」を切ると、体の向きのまま
+    const deg = az * 180 / Math.PI, want = S.look ? cheat(deg) * (1 - (cur.Vacant || 0)) : 0, ek = 1 - Math.exp(-dt * (still ? 60 : 4.5)); S.turn += (want - S.turn) * ek; S.eye += ((S.look ? glance(deg - S.turn) * (1 - (cur.Vacant || 0)) : 0) - S.eye) * ek;
+    light.uGaze.value.set(THREE.MathUtils.clamp(S.gaze[0] + S.eye, -1.1, 1.1) * .0024, S.gaze[1] * .0012);
     const w = S.wind ? 1 : .12; wind.set((Math.sin(T * 1.1) + .6 * Math.sin(T * 2.7 + 1)) * 5 * w, 0, (.9 + Math.sin(T * .8)) * 3.5 * w);
-    rig.update(dt, T, { idle: S.sway ? 1 : 0, look: S.gaze, wind: S.sway || S.wind ? wind : wind.set(0, 0, 0) });
+    rig.update(dt, T, { idle: S.sway ? 1 : 0, look: S.gaze, turn: S.turn, wind: S.sway || S.wind ? wind : wind.set(0, 0, 0) });
     const to = { ...FACE[S.face] }; if (S.face === 'Talk') { talk += dt; const q = ['A', 'I', 'U', 'E', 'O'], i = Math.floor(talk * 5.2) % 5, e = Math.sin((talk * 5.2 % 1) * Math.PI); to[q[(i * 3) % 5]] = .85 * e; }
     blink -= dt; if (blink < -.16) blink = 2 + Math.random() * 3.6; const b = blink < 0 && !still ? Math.sin(Math.min(1, -blink / .16) * Math.PI) : 0, shut = Math.max(cur.Joy || 0, cur.Wink_L || 0);
     for (const k of keys) { const v = to[k] || 0; cur[k] = (cur[k] || 0) + (v - (cur[k] || 0)) * (1 - Math.exp(-dt * (S.face === 'Talk' ? 24 : 11))); }

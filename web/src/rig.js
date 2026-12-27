@@ -22,6 +22,14 @@ export const POSES = {
     hand: { R: { at: [-.375, 1.52, .20], pole: [-.6, -1, -.2], f: [-.12, 1, .05], p: [.05, .02, 1] }, L: { at: [.272, .815, .06], pole: [.5, -.2, -1], f: [.10, -1, .16], p: [-1, -.1, .12] } }, curl: { L: 18, R: 5 } },
 };
 
+// 横顔を、そのまま見せない。カメラが横へ回ったら、首と頭をカメラの側へ向けて斜め顔に見せる。
+// 真横の顔は目と口が半分になり、鼻と顎の線だけになるので、いちばん表情が読めない。[体から見たカメラの角度, 顔から見たカメラの角度]（度）。真後ろへ回るにつれて元へ戻す
+const CHEAT = [[0, 0], [20, 19], [40, 33], [65, 39], [92, 43], [100, 60], [120, 86], [135, 119], [150, 146], [165, 165], [180, 180]];
+export const cheat = (az) => { const a = Math.min(Math.abs(az), 180), i = Math.max(1, CHEAT.findIndex((q) => q[0] >= a)), [p, q] = [CHEAT[i - 1], CHEAT[i]]; return Math.sign(az) * (a - (p[1] + (q[1] - p[1]) * (a - p[0]) / (q[0] - p[0]))); };
+
+// 目もカメラの側へ寄せる量（-1〜1）。顔から見たカメラの角度で決める
+export const glance = (r) => { const s = THREE.MathUtils.smoothstep, a = Math.abs(r); return Math.sign(r) * .9 * s(a, 8, 50) * (1 - s(a, 80, 112)); };
+
 export class Rig {
   constructor(root) {
     this.root = root; root.updateMatrixWorld(true); this.b = {}; this.order = []; const inv = root.matrixWorld.clone().invert();
@@ -83,11 +91,12 @@ export class Rig {
       rq.setFromUnitVectors(dir, nd); const pq = o.parent.getWorldQuaternion(Q()); o.quaternion.copy(pq.invert().multiply(rq.multiply(wq))); o.updateMatrix(); o.updateMatrixWorld(true);
     }
   }
-  update(dt, t, { idle = 1, look = [0, 0], wind = V(0, 0, 0), wave = false } = {}) {
+  update(dt, t, { idle = 1, look = [0, 0], wind = V(0, 0, 0), wave = false, turn = 0 } = {}) {
     if (this.k < 1) { this.k = Math.min(1, this.k + dt / this.t); const e = this.k * this.k * (3 - 2 * this.k); for (const n of this.order) this.q[n].slerpQuaternions(this.from[n], this.poses[this.cur][n], e); } else for (const n of this.order) this.q[n].copy(this.poses[this.cur][n]);
     const spring = new Set(this.springs.map((s) => s.n)); for (const n of this.order) if (!spring.has(n) || dt === 0) this.b[n].o.quaternion.copy(this.q[n]);
     this.root.updateMatrixWorld(true); const br = Math.sin(t * 1.55) * idle, sw = Math.sin(t * .62) * idle;
     this.nudge('Spine', [.25 * br, .5 * sw, .35 * sw]); this.nudge('Chest', [-.9 * br, 0, -.3 * sw]); this.nudge('Shoulder_L', [0, 0, .7 * br]); this.nudge('Shoulder_R', [0, 0, -.7 * br]); this.nudge('Neck', [.4 * br - look[1] * 5, look[0] * 7, 0]); this.nudge('Head', [.3 * br - look[1] * 7, look[0] * 11, .5 * Math.sin(t * .47) * idle]);
+    if (turn) { this.nudge('Chest', [0, turn * .10, 0]); this.nudge('Neck', [0, turn * .36, 0]); this.nudge('Head', [0, turn * .54, 0]); }
     if (this.cur === 'Wave') { this.nudge('LowerArm_R', [0, 0, Math.sin(t * 6) * 11 * this.k]); this.nudge('Hand_R', [0, 0, Math.sin(t * 6 - .6) * 7 * this.k]); }
     this.root.updateMatrixWorld(true); this.springStep(dt, wind);
   }

@@ -256,11 +256,16 @@ class Skull:
         brow = b * (1 - np.sqrt(1 - u ** 2)); arch = A * A / (2 * np.interp(self.rz, _KZ, _ARCH)[:, None])
         up = smoothstep(1568, 1600, Z) * smoothstep(1668, 1640, Z) * smoothstep(1.0, .80, u); lo = smoothstep(1444, 1458, Z) * smoothstep(1530, 1506, Z) * smoothstep(1.0, .62, u)
         q = lambda g: np.clip(np.nan_to_num(g), 0, 9)
+        # 後頭部も同じ。幅と奥行きに合う楕円まで、両わきを後ろへ出す
+        T, Q = np.meshgrid(np.linspace(80, 180, 401), np.linspace(-45, 85, 509)); B = self.base(T, Q); y = griddata(B[..., [0, 2]].reshape(-1, 2), B[..., 1].ravel(), (A, Z)); y = np.where(np.isnan(y), 20.0, y); m2 = y[:, :1]; wb = np.array([np.interp(z, _Z, _HW1) for z in self.rz])[:, None]; ub = np.clip(A / wb, 0, 1)
+        want = 20 + np.maximum(m2 - 20, 1) * np.clip(1 - ub ** 2.15, 0, 1) ** (1 / 2.15); fb = smoothstep(1505, 1530, Z) * smoothstep(1668, 1640, Z) * smoothstep(.98, .72, ub)
+        self.rb = spline_filter(gaussian_filter(fb * q(want - y), (7, 5), mode="mirror"), order=3, mode="mirror")
         self.rc = spline_filter(gaussian_filter(up * q(d - brow), (9, 5), mode="mirror") + gaussian_filter(lo * q(d - arch), (5, 3), mode="mirror"), order=3, mode="mirror")
 
     def round_front(self, P):
         g = map_coordinates(self.rc, [np.clip(P[..., 2], 1420, 1689) - 1420, np.minimum(np.abs(P[..., 0]), 89)], order=3, mode="mirror", prefilter=False)
-        return P[..., 1] - FP.round_front * smoothstep(12, -22, P[..., 1]) * g
+        b = map_coordinates(self.rb, [np.clip(P[..., 2], 1420, 1689) - 1420, np.minimum(np.abs(P[..., 0]), 89)], order=3, mode="mirror", prefilter=False)
+        return P[..., 1] - FP.round_front * (smoothstep(12, -22, P[..., 1]) * g - smoothstep(24, 50, P[..., 1]) * b)
 
     def relief(self, P):
         """鼻・眼窩・唇など、前方向 (-Y) への起伏 (mm)"""
