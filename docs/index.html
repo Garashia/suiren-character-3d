@@ -1,41 +1,72 @@
-<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#101d27"><title>睡蓮 | SUIREN 3D</title>
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#dcd7e2">
+<title>睡蓮 3D</title>
+<meta name="description" content="銀髪の男装王子「睡蓮」の3Dモデル。回して、表情とポーズを変えて見られます。">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l3 11 12 4-12 4-3 11-3-11L1 16l12-4z' fill='%23b08a58'/></svg>">
 <style>
-:root{font-family:system-ui,sans-serif;color:#ebf2ef;background:#101d27;color-scheme:dark}*{box-sizing:border-box}body{margin:0}header{height:72px;display:flex;align-items:center;justify-content:space-between;padding:0 clamp(20px,5vw,76px);border-bottom:1px solid #ffffff18;letter-spacing:.16em}header nav{display:flex;align-items:center;gap:clamp(10px,2vw,24px);flex-wrap:wrap;justify-content:flex-end}header a{color:#a8bcbf;text-decoration:none;font-size:12px}.layout{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(300px,1fr);min-height:calc(100svh - 72px);max-width:1450px;margin:auto}.stage{min-height:670px;position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 43%,#385452 0,#20363c 42%,#101d27 80%)}#viewer{position:absolute;inset:0;touch-action:none}#viewer canvas{display:block;width:100%;height:100%}#poster{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;opacity:1;transition:opacity .3s}.status{position:absolute;top:22px;left:24px;color:#b5cac8;font-size:12px;letter-spacing:.12em}.toolbar{position:absolute;bottom:20px;left:20px;right:20px;display:flex;justify-content:center;gap:6px;flex-wrap:wrap;z-index:2}button,.download{border:1px solid #9abcb64a;background:#14272bdc;color:#e6eeeb;font:inherit;font-size:13px;padding:10px 15px;border-radius:8px;cursor:pointer;text-decoration:none}button:disabled{opacity:.4;cursor:not-allowed}button:hover,.download:hover{background:#3a625f}button.active{background:#739a8b;color:#102421;border-color:#9cbeac}.side{padding:clamp(26px,5vw,72px);align-self:center}.kicker{font-size:11px;color:#9cb4aa;letter-spacing:.25em}.side h1{font-family:Georgia,"Yu Mincho",serif;font-size:clamp(54px,7vw,100px);font-weight:400;letter-spacing:.06em;margin:12px 0 0;line-height:1.02}.subtitle{font-size:14px;color:#a2b8b6;letter-spacing:.22em;margin:12px 0 30px}.intro{line-height:1.9;color:#d0dcda;font-size:15px}.sep{border:0;border-top:1px solid #ffffff20;margin:30px 0}.label{font-size:12px;letter-spacing:.1em;color:#a6bbb6;margin:0 0 12px}.controls{display:flex;flex-wrap:wrap;gap:7px}.spec{display:grid;grid-template-columns:1fr 1fr;gap:18px;margin:24px 0;color:#a6bbb6;font-size:12px}.spec strong{display:block;color:#e7ede7;font-size:19px;font-weight:500;margin-top:4px}.foot{font-size:12px;line-height:1.75;color:#9cb2b2}.foot a{color:#c1d7c7} @media(max-width:760px){header{height:58px}.layout{grid-template-columns:1fr}.stage{min-height:58svh}.side{padding:28px 24px 40px}.side h1{font-size:64px}.toolbar button{padding:8px 12px}.status{top:12px;left:12px}}
-</style><script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/"}}</script></head>
-<body><header><span>睡蓮 / CHARACTER LAB</span><nav aria-label="関連ページ"><a href="references/silver-prince/">銀髪の男装王子・参照画像</a><a href="https://github.com/Garashia/suiren-character-3d">SOURCE CODE ↗</a></nav></header>
-<main class="layout"><section class="stage" aria-label="3Dモデル"><img id="poster" src="view-front.webp" alt="睡蓮の全身モデル"><div id="viewer"></div><div class="status" id="status" role="status">3Dモデルを読み込み中</div><div class="toolbar"><button data-view="front">正面</button><button data-view="side">横</button><button data-view="back">背面</button><button data-view="face">顔</button><button id="spin">回転</button></div></section>
-<section class="side"><div class="kicker">PROCEDURAL CHARACTER · EXPERIMENT 01</div><h1>睡蓮</h1><div class="subtitle">SUIREN / すいれん</div><p class="intro">夜の水辺をイメージしたオリジナルキャラクター。藍色の長髪、青緑の瞳、翡翠色の衣装。あかねの生成コードを基に、顔の形状・髪・体の比率を再設計した試作です。</p><hr class="sep"><div class="label">表情を切り替える</div><div class="controls" id="expressions"><button data-expr="" class="active">通常</button><button data-expr="Smile">微笑</button><button data-expr="Joy">笑顔</button><button data-expr="Blink">閉眼</button><button data-expr="A">あ</button><button data-expr="Wide">驚き</button></div><div class="spec"><span>生成方法<strong>Python / Blender</strong></span><span>モデル<strong id="tri">181,426 三角形</strong></span><span>閲覧方法<strong>WebGL</strong></span><span>表情<strong id="morph">5 形状</strong></span></div><a class="download" href="#" id="download" download="suiren.glb" aria-disabled="true">GLB を準備中…</a><hr class="sep"><p class="foot">ドラッグで視点移動、スクロールまたはピンチで拡大。初期試作のため、全身モーション・物理演算・着せ替え機能はまだ実装していません。<br><a href="https://garashia.github.io/akane-character-3d/gallery/#methods">元の制作手法を見る ↗</a></p></section></main>
-<script type="module">
-import * as THREE from 'three';import {OrbitControls} from 'three/addons/controls/OrbitControls.js';import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
-let stage=document.querySelector('.stage'),mount=document.querySelector('#viewer'),status=document.querySelector('#status'),poster=document.querySelector('#poster'),model=null,expression='',alpha=0;
-const dl=document.querySelector('#download');
-let src='./model/suiren.glb';
-dl.addEventListener('click',e=>{if(dl.getAttribute('aria-disabled')==='true')e.preventDefault()});
-async function getModel(){
-  const paths=await fetch('./model/chunks.json').then(r=>{if(!r.ok)throw Error('manifest');return r.json()});
-  const buf=await Promise.all(paths.map(p=>fetch('./model/'+p).then(r=>{if(!r.ok)throw Error('model chunk '+p);return r.arrayBuffer()})));
-  const decompressed=await new Response(new Blob(buf).stream().pipeThrough(new DecompressionStream('gzip'))).blob();
-  src=URL.createObjectURL(new Blob([decompressed],{type:'model/gltf-binary'}));
-  dl.href=src;dl.download='suiren.glb';dl.textContent='GLB を保存 ↓';dl.setAttribute('aria-disabled','false');return src;
-}
-const modelReady=getModel().catch(e=>{console.error(e);dl.textContent='GLB 読み込みエラー';return null});
-try{
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=0.9;mount.append(renderer.domElement);
-const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(32,1,.01,100);camera.position.set(.45,1.05,3.5);const control=new OrbitControls(camera,renderer.domElement);control.target.set(0,.8,0);control.enableDamping=true;control.minDistance=.27;control.maxDistance=6;control.update();
-scene.add(new THREE.HemisphereLight(0xe5f3f2,0x9a9b91,1.6));for(const [color,power,x,y,z] of [[0xffefe7,2.2,-2,3,4],[0xb8d8db,1.2,3,1,2],[0xd8f6e4,2,1,3,-3]]){const l=new THREE.DirectionalLight(color,power);l.position.set(x,y,z);scene.add(l)}
-function resize(){const w=mount.clientWidth,h=mount.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}new ResizeObserver(resize).observe(mount);resize();
-let targets=[];src=await modelReady;if(!src)throw Error('model download failed');
-new GLTFLoader().load(src,g=>{model=g.scene;scene.add(model);let tri=0,names=new Set();model.traverse(o=>{if(o.isMesh){const q=o.geometry;tri+=(q.index?q.index.count:q.attributes.position.count)/3;if(o.morphTargetDictionary){targets.push(o);Object.keys(o.morphTargetDictionary).forEach(n=>names.add(n))}}});document.querySelector('#tri').textContent=Math.round(tri).toLocaleString()+' 三角形';document.querySelector('#morph').textContent=names.size+' 形状';poster.style.opacity='0';status.textContent='● 3Dモデル表示中';window.suirenLoaded=true;},e=>{if(e.total)status.textContent='読み込み中 '+Math.round(e.loaded/e.total*100)+'%';},err=>{status.textContent='3D読み込みに失敗しました。画像を表示中';console.error(err);});
-document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{control.autoRotate=false;document.querySelector('#spin').classList.remove('active');const k=b.dataset.view,p=k==='face'?[0,1.45,.85]:k==='side'?[3.5,1.05,0]:k==='back'?[0,1.05,-3.5]:[0,1.05,3.5];camera.position.set(...p);control.target.set(0,k==='face'?1.43:.8,0);control.update();});
-document.querySelector('#spin').onclick=e=>{control.autoRotate=!control.autoRotate;e.target.classList.toggle('active',control.autoRotate);};
-document.querySelectorAll('[data-expr]').forEach(b=>b.onclick=()=>{expression=b.dataset.expr;document.querySelectorAll('[data-expr]').forEach(q=>q.classList.toggle('active',q===b));});
-renderer.setAnimationLoop(()=>{for(const o of targets){for(const [k,i] of Object.entries(o.morphTargetDictionary)){let v=k===expression?1:0;o.morphTargetInfluences[i]+=(v-o.morphTargetInfluences[i])*.12}}control.update();renderer.render(scene,camera)});
-}catch(e){
- status.textContent='画像プレビュー · WebGL未対応';
- console.warn('WebGL unavailable:',e.message);
- document.querySelectorAll('[data-view]').forEach(b=>b.onclick=()=>{poster.src='view-'+b.dataset.view+'.webp';document.querySelectorAll('[data-view]').forEach(q=>q.classList.toggle('active',q===b))});
- document.querySelector('#spin').disabled=true;document.querySelector('#spin').title='WebGLが必要です';
- document.querySelectorAll('[data-expr]').forEach(b=>{b.disabled=true;b.title='WebGLが必要です'});
- document.querySelector('#viewer').style.display='none';
- }
-</script></body></html>
+:root{--ink:#241f29;--sub:#655d6e;--line:#cbc3d1;--paper:#f4f0f3;--stage-a:#eeeaf1;--stage-b:#cfc8d8;--gold:#8d6a3a;--on:#2f2936;--onink:#f3e3c6;color-scheme:light;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--paper)}
+*{box-sizing:border-box}html{-webkit-text-size-adjust:100%}body{margin:0;min-height:100svh}
+a{color:inherit}
+.app{display:grid;grid-template-rows:auto auto;min-height:100svh}
+#stage{position:sticky;top:0;height:62svh;min-height:340px;background:radial-gradient(120% 90% at 50% 30%,var(--stage-a),var(--stage-b));overflow:hidden;touch-action:none}
+#gl,#gl canvas,#poster{position:absolute;inset:0;width:100%;height:100%}
+#gl canvas{display:block;cursor:grab}#gl canvas:active{cursor:grabbing}
+#poster{object-fit:contain;transition:opacity .5s}.ready #poster{opacity:0;pointer-events:none}
+.mark{position:absolute;left:max(16px,env(safe-area-inset-left));top:max(12px,env(safe-area-inset-top));margin:0;font:500 clamp(1.7rem,6vw,2.6rem)/1.1 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;letter-spacing:.14em;pointer-events:none}
+.mark small{display:block;margin-top:.35em;font:500 .75rem/1.3 system-ui,sans-serif;letter-spacing:.04em;color:var(--sub)}
+#status{position:absolute;left:50%;bottom:14px;translate:-50% 0;max-width:92%;padding:.45em 1em;background:rgba(244,240,243,.92);font-size:.82rem;border-radius:4px}#status:empty{display:none}
+.views{position:absolute;right:max(10px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));display:grid;gap:6px}
+.panel{position:relative;background:var(--paper);border-top:3px solid var(--on);box-shadow:inset 0 2px 0 #c9a26c;padding:18px max(16px,env(safe-area-inset-right)) 32px max(16px,env(safe-area-inset-left));display:grid;gap:20px;align-content:start}
+fieldset{border:0;margin:0;padding:0;min-width:0}legend{padding:0;margin-bottom:8px;font-size:.85rem;font-weight:600;color:var(--sub)}
+.row{display:flex;flex-wrap:wrap;gap:8px}
+button{font:inherit;font-size:.92rem;min-height:44px;padding:.4em .95em;border:1px solid var(--line);background:#fff;color:var(--ink);border-radius:4px;cursor:pointer;transition:background .15s,color .15s,border-color .15s}
+button:hover{border-color:var(--on)}button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
+button:focus-visible,a:focus-visible{outline:3px solid #8a6bb0;outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}
+.views button{font-size:.8rem;min-width:52px;padding:.3em .5em;background:rgba(255,255,255,.82)}.views button[aria-pressed=true]{background:var(--on)}
+.links{display:grid;border-top:1px solid var(--line);font-size:.95rem}.links a{padding:13px 2px;border-bottom:1px solid var(--line);text-decoration:none;display:flex;justify-content:space-between;gap:12px}.links a:hover{color:var(--gold)}.links span{color:var(--sub);font-size:.82rem;white-space:nowrap}
+.note{margin:0;font-size:.85rem;line-height:1.75;color:var(--sub)}
+@media (min-width:900px){.app{grid-template:100svh/minmax(0,1fr) 372px}#stage{height:100svh;position:relative}.panel{border-top:0;border-left:3px solid var(--on);box-shadow:inset 2px 0 0 #c9a26c;overflow:auto;height:100svh;padding:28px 26px}.mark{left:30px;top:26px}.views{right:18px;top:26px}}
+@media (max-height:480px) and (max-width:899px){#stage{height:86svh;min-height:0}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main class="app">
+  <section id="stage" aria-label="睡蓮の3Dモデル。ドラッグで回転、ピンチやホイールで拡大">
+    <img id="poster" src="view/full.webp" alt="銀髪で、紫とクリーム色に分かれた短い髪の人物。金の飾りの付いた黒い軍服を着て、正面を向いて立っている">
+    <div id="gl"></div>
+    <h1 class="mark">睡蓮<small>すいれん</small></h1>
+    <div class="views" role="group" aria-label="見る位置">
+      <button data-view="full" data-img="view/full.webp" aria-pressed="true">全身</button>
+      <button data-view="bust" data-img="view/bust.webp" aria-pressed="false">上半身</button>
+      <button data-view="face" data-img="view/face.webp" aria-pressed="false">顔</button>
+      <button data-view="side" data-img="view/side.webp" aria-pressed="false">横</button>
+      <button data-view="back" data-img="view/back.webp" aria-pressed="false">後ろ</button>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+  <div class="panel">
+    <fieldset><legend>ポーズ</legend><div class="row">
+      <button data-pose="Stand" aria-pressed="true">立ち姿</button><button data-pose="Hip" aria-pressed="false">腰に手</button><button data-pose="Bow" aria-pressed="false">お辞儀</button><button data-pose="Invite" aria-pressed="false">手を差し出す</button><button data-pose="Think" aria-pressed="false">考える</button><button data-pose="Wave" aria-pressed="false">手を振る</button><button data-pose="A" aria-pressed="false">設定画の姿勢</button>
+    </div></fieldset>
+    <fieldset><legend>表情</legend><div class="row">
+      <button data-face="Neutral" aria-pressed="true">いつもの</button><button data-face="Smile" aria-pressed="false">微笑み</button><button data-face="Joy" aria-pressed="false">笑顔</button><button data-face="Calm" aria-pressed="false">伏し目</button><button data-face="Wink" aria-pressed="false">ウインク</button><button data-face="Angry" aria-pressed="false">怒り</button><button data-face="Sad" aria-pressed="false">悲しみ</button><button data-face="Surprise" aria-pressed="false">驚き</button><button data-face="Talk" aria-pressed="false">話す</button>
+    </div></fieldset>
+    <fieldset><legend>動き</legend><div class="row">
+      <button data-toggle="sway" aria-pressed="true">呼吸と揺れ</button><button data-toggle="wind" aria-pressed="false">風</button><button data-toggle="look" aria-pressed="true">こちらを見る</button><button data-toggle="spin" aria-pressed="false">回転</button>
+    </div></fieldset>
+    <nav class="links" aria-label="関連ページ">
+      <a href="making/">制作記録<span>設定画との比較</span></a>
+      <a href="references/silver-prince/">設定画<span>13枚</span></a>
+      <a href="download/Suiren.glb" download>モデルを保存<span>GLB 13 MB</span></a>
+    </nav>
+    <p class="note">ドラッグで回転、ピンチやホイールで拡大できます。</p>
+  </div>
+</main>
+<script type="module" src="app.js"></script>
+</body>
+</html>

@@ -189,7 +189,7 @@ def coat(out):
         a = np.radians(np.linspace(a0, 360 - a0, 57)); f = smoothstep(20, 105, np.abs((np.degrees(a) + 180) % 360 - 180)); top = lerp(zf, zb, f); q = np.linspace(0, 1, 6)[:, None]; rr = lerp(r, r2, q)
         R = np.stack([np.sin(a) * rr - 1, lerp(14, 10, q) - np.cos(a) * rr * lerp(.86, 1, f), lerp(np.full(57, float(z)), top, q)], -1); Ro = np.concatenate([R, (R - unit((R - [0, 12, 0]) * [1, 1, 0]) * 3)[::-1]]); V = Ro.reshape(-1, 3); F = grid_faces(len(Ro), 57)
         if (vertex_normals(V, F)[:57 * 5] * (V - [0, 12, 1500])[:57 * 5] * [1, 1, 0]).sum() < 0: F = [k[::-1] for k in F]
-        out.put(V, F, faces_uv(V, F, lambda c, n: np.where((n[:, 1] > .35) & (name == "B") & (c[:, 1] > 30), "B", inner)), tag="collar")
+        out.put(V, F, faces_uv(V, F, lambda c, n: np.where((n[:, 1] > .35) & (name == "B") & (c[:, 1] > 30), "B", inner), alt={"B": V * [.84, 1, 1]}), tag="collar")
         if name == "B": ribbon(out, R[-1], unit((R[-1] - [0, 10, 0]) * [1, 1, 0]), 5, tag="collar", inner=[0, 0, -1.0]); ribbon(out, R[0], unit((R[0] - [0, 12, 0]) * [1, 1, .4]), 6, tag="collar", inner=[0, 0, 1.0])
 
 

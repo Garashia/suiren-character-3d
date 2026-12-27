@@ -28,6 +28,8 @@ def simple(name, tex=None):
     if tex and os.path.exists(tex):
         t = n.new("ShaderNodeTexImage"); t.image = bpy.data.images.load(tex, check_existing=True); x = n.new("ShaderNodeMix"); x.data_type = "RGBA"; x.blend_type = "MULTIPLY"; x.inputs[0].default_value = 1
         l.new(t.outputs[0], x.inputs[6]); l.new(v.outputs[0], x.inputs[7]); l.new(x.outputs[2], b.inputs["Base Color"])
+        if "Hair" in name:                                       # 髪は絵の形に抜く
+            g = n.new("ShaderNodeMath"); g.operation = "GREATER_THAN"; g.inputs[1].default_value = .5; l.new(t.outputs[1], g.inputs[0]); l.new(g.outputs[0], b.inputs["Alpha"])
     else:
         l.new(v.outputs[0], b.inputs["Base Color"])
     return m
@@ -42,9 +44,13 @@ def world_head(mesh):
 
 
 def main():
+    os.makedirs(PUB + "-s", exist_ok=True)
     B.reset(); coll = {}; made = []
     def put(mesh, mats, group, **k):
-        c = coll.setdefault(group, B.collection(group)); o = B.to_object(mesh, mats, c, **k); made.append(o); return o
+        c = coll.setdefault(group, B.collection(group)); o = B.to_object(mesh, mats, c, **k); made.append(o); a = getattr(mesh, "attr", None) or {}
+        if "view" in a:                                          # 毛束の元の絵の番号と、束の幅のどこか。見る角度で束を入れ替えるのに使う
+            me = o.data; v = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", v); l = me.uv_layers.new(name="View"); l.data.foreach_set("uv", np.stack([(a["view"][v] + .5) / 16, 1 - (a["cross"][v] * .5 + .5)], 1).astype(np.float32).ravel()); me.uv_layers.active_index = 0
+        return o
     def stage(name, fn):
         """部位ごとに作った結果を残しておき、--only で選ばなかった部位は前の結果を使う"""
         f = os.path.join(WORK, f"part_{name}.pkl")
@@ -66,8 +72,8 @@ def main():
     M = lambda n, t=None: simple(n, t and os.path.join(TEX, t))
     def hair():
         from suiren.head import Skull
-        from suiren.hair import Hair, paint
-        h = Hair(Skull()); r = h.build(); paint(os.path.join(TEX, "hair.png")); h.bake(os.path.join(TEX, "dome.png"))
+        from suiren.hair import Hair, paint, paint_views
+        h = Hair(Skull()); r = h.build(); paint(os.path.join(TEX, "hair.png")); paint_views(os.path.join(TEX, "hairview.png")); h.bake(os.path.join(TEX, "dome.png"))
         for m in r.values():
             m.N = None if m.N is None else m.N; world_head(m)
         return r
@@ -82,7 +88,7 @@ def main():
     for n, m in parts.items():
         put(m, mats.get(n) or M("SU_Iris" if n.endswith("Iris") else "SU_Eye", "iris.png" if n.endswith("Iris") else None), "Head")
     for n, m in hr.items():
-        put(m, M({"Suiren_Hair": "SU_Hair", "Suiren_HairPlate": "SU_HairPlate", "Suiren_HairCap": "SU_HairCap"}[n], {"Suiren_Hair": "hair.png", "Suiren_HairPlate": "dome.png"}.get(n)), "Hair")
+        put(m, M({"Suiren_Hair": "SU_Hair", "Suiren_HairPlate": "SU_HairPlate", "Suiren_HairView": "SU_HairView", "Suiren_HairCap": "SU_HairCap"}[n], {"Suiren_Hair": "hair.png", "Suiren_HairPlate": "dome.png", "Suiren_HairView": "hairview.png"}.get(n)), "Hair")
     for n, m in un.items():
         put(m, [M("SU_Cloth", "cloth.png"), M("SU_ClothB", "body.png")] if n == "Suiren_Uniform" else M(dict(Suiren_Uniform="SU_Cloth", Suiren_Gold="SU_Gold", Suiren_Gem="SU_Gem", Suiren_Hands="SU_SkinBody")[n], "cloth.png" if n == "Suiren_Uniform" else None), "Body")
     if BN: rig.armature(BN, list(made), B.collection("Rig")); log("骨", len(BN))
@@ -93,9 +99,21 @@ def main():
     tex = []
     for f in sorted(os.listdir(TEX)):
         if f.endswith(".png"):
-            n = f[:-4]; im = Image.open(os.path.join(TEX, f)); im.save(os.path.join(PUB, n + ".webp"), quality=93, method=4); tex.append(n)
+            n = f[:-4]; im = Image.open(os.path.join(TEX, f)); im.save(os.path.join(PUB, n + ".webp"), quality=90, method=4); im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(os.path.join(PUB + "-s", n + ".webp"), quality=88, method=4); tex.append(n)
     json.dump(dict(tex=tex, mark=hashlib.sha256(open(os.path.join(OUT, "suiren.glb"), "rb").read()).hexdigest()[:8]), open(os.path.join(OUT, "info.json"), "w"))
     log("書き出し", round(os.path.getsize(os.path.join(OUT, "suiren.glb")) / 1e6, 2), "MB")
+    if "--release" in ARGS:                                      # 配布用: 絵を埋め込んだ GLB と、.blend
+        rel = path("work", "release", "x")[:-1]; os.makedirs(rel, exist_ok=True)
+        for o in made:                                            # 見る角度で入れ替える髪の面は、公開ページの描き方が前提なので外す。基準の顔は、口を閉じて目を少し伏せる
+            hv = "HairView" in o.name; o.hide_render = hv; o.hide_set(hv); o.select_set(not hv); kb = o.data.shape_keys
+            for k, v in (("Close", 1.0), ("HalfLid", .42)):
+                if kb and k in kb.key_blocks: kb.key_blocks[k].value = v
+        for o in bpy.data.objects:
+            if o.type == "ARMATURE": o.select_set(True)
+        bpy.ops.export_scene.gltf(filepath=os.path.join(rel, "Suiren.glb"), use_selection=True, export_format="GLB", export_yup=True, export_apply=False, export_morph=True, export_morph_normal=False, export_skins=True, export_animations=False, export_image_format="WEBP", export_image_quality=88, export_materials="EXPORT", export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+        for i in bpy.data.images:
+            if i.filepath: i.pack()
+        bpy.ops.wm.save_as_mainfile(filepath=path("model", "Suiren.blend"), compress=True); log("配布用", round(os.path.getsize(os.path.join(rel, "Suiren.glb")) / 1e6, 1), round(os.path.getsize(path("model", "Suiren.blend")) / 1e6, 1), "MB")
 
 
 main()
