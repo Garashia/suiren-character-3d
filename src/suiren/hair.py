@@ -157,12 +157,15 @@ class Shell:
         d = unit(np.asarray(P) - C); e = 1.5e-2; a = unit(np.cross(d, [0, 0, 1.0]) + 1e-9); b = np.cross(d, a)
         n = unit(np.cross(self.at(d + a * e) - self.at(d - a * e), self.at(d + b * e) - self.at(d - b * e))); return np.where((n * d).sum(-1, keepdims=True) < 0, -n, n)
 
-    def cast(self, v, uz, q):
+    def cast(self, v, uz, q, cyl=0):
         """絵の上の点を、その絵のカメラから見た手前側の面へ載せる。外形からはみ出す点は、縁の横に浮かせる"""
         R_, D = axes(v); q = np.broadcast_to(q, (len(uz),)); c = np.array([C[0], C[1], 0]); u, z = uz[:, 0] - c @ R_, uz[:, 1]
         base = c + R_ * u[:, None] + np.array([0, 0, 1.0]) * z[:, None]
         t = np.linspace(150, -10, 161); X = base[:, None] + D * t[None, :, None]; d = X - C
-        g = np.linalg.norm(d, axis=-1) - self.R(d.reshape(-1, 3), np.repeat(q, len(t))).reshape(len(uz), -1)
+        rr = self.R(d.reshape(-1, 3), np.repeat(q, len(t))).reshape(len(uz), -1)
+        if cyl:                                                                                  # 頬の横に垂れる束は、あごの下へ巻き込まず、まっすぐ下ろす
+            rr = lerp(rr, cyl * np.linalg.norm(d, axis=-1) / np.maximum(np.hypot(d[..., 0], d[..., 1]), 1e-6), smoothstep(1575, 1505, X[..., 2]))
+        g = np.linalg.norm(d, axis=-1) - rr
         hit = g < 0; k = np.where(hit.any(1), hit.argmax(1), np.argmin(g, 1)); return base + D * t[k][:, None]
 
 
@@ -209,7 +212,7 @@ class Hair:
     def traced(self, v, items, layer_q=.012):
         for i, (pts, W, (q0, q1), layer) in enumerate(items):
             uz = spline(px2uz(v, pts), 48); q = lerp(q0, q1, np.linspace(0, 1, 48) ** (1.5 if q1 < .7 else 1)) + layer_q * (layer - 2) * 2 + .004 * (i % 3)
-            P = self.sh.cast(v, uz, q)
+            low = q1 < .7 and pts[-1][1] > (700 if v in "FRL" else 540) and v != "B"; P = self.sh.cast(v, uz, lerp(q0, .8, np.linspace(0, 1, 48)) if low else q, dict(R=83, L=75, F=75, SR=80, SL=74)[v] + 3 * (layer - 2) if low else 0)
             y = gaussian_filter1d(P, 3, axis=0, mode="nearest"); P = lerp(P, y, .8)
             R_, _ = axes(v); P = P + R_ * ((uz[:, 0] - P @ R_)[:, None]); P[:, 2] = uz[:, 1]      # ならしても、絵の上の位置は動かさない
             R_, D = axes(v)
@@ -231,7 +234,7 @@ class Hair:
         wrap = lambda a: (a + 180) % 360 - 180
         nape = lambda a: np.interp(abs(a), [70, 100, 125, 150, 180], [1540, 1492, 1462, 1444, 1436])
         # 内側: 隙間を埋める暗い束。耳の所は、耳の上で止める
-        for a in np.arange(46, 316, 8.0):
+        for a in np.arange(64, 300, 8.0):
             a = wrap(a); z = 1560 if abs(a) < 112 else nape(a) + r.uniform(-6, 6)
             self.put(self.down(a, z, .70, .45 if abs(a) < 112 else .55, bend=r.uniform(-.1, .1), el0=22), 30, "under", layer=1, shade=.90, thick=.10, tip=r.uniform(-2, 2), hook=r.uniform(-6, 6))
         # 襟足: 首の横から後ろへ、外へはねる束。横のものは、正面からも首の両わきに見える

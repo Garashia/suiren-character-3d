@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { toon, outline } from './toon.js';
 
-const TEX = { SU_Skin: 'face', SU_Ear: 'ear', SU_Iris: 'iris', SU_Hair: 'hair', SU_HairPlate: 'dome', SU_Coat: 'coat', SU_Lining: 'lining', SU_Pants: 'pants', SU_Boot: 'boot', SU_Shirt: 'shirt', SU_Cape: 'cape', SU_Gold: null };
+const TEX = { SU_Skin: 'face', SU_Ear: 'ear', SU_Iris: 'iris', SU_Hair: 'hair', SU_HairPlate: 'dome', SU_Cloth: 'cloth', SU_ClothB: 'body', SU_Lining: 'lining', SU_Pants: 'pants', SU_Boot: 'boot', SU_Shirt: 'shirt', SU_Cape: 'cape', SU_Gold: null };
 export async function loadModel(base, info) {
   const T = new THREE.TextureLoader(), have = new Set(info.tex);
   const get = async (n) => { if (!n || !have.has(n)) return null; const t = await T.loadAsync(`${base}tex/${n}.webp${info.mark ? '?v=' + info.mark : ''}`); t.flipY = false; return t; };

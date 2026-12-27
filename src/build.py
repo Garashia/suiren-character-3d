@@ -64,10 +64,6 @@ def main():
             world_head(m)
         return parts
     M = lambda n, t=None: simple(n, t and os.path.join(TEX, t))
-    parts = stage("head", head)
-    mats = dict(Suiren_Head=[M("SU_Skin", "face.png"), M("SU_LidWall"), M("SU_Mouth")], Suiren_Lashes=M("SU_Lash"), Suiren_Brows=M("SU_Brow"), Suiren_Mouth=M("SU_Mouth"), Suiren_MouthLine=M("SU_Lash"), Suiren_Ears=M("SU_Ear", "ear.png"))
-    for n, m in parts.items():
-        put(m, mats.get(n) or M("SU_Iris" if n.endswith("Iris") else "SU_Eye", "iris.png" if n.endswith("Iris") else None), "Head")
     def hair():
         from suiren.head import Skull
         from suiren.hair import Hair, paint
@@ -75,9 +71,21 @@ def main():
         for m in r.values():
             m.N = None if m.N is None else m.N; world_head(m)
         return r
-    if want("hair") or ONLY is None or os.path.exists(os.path.join(WORK, "part_hair.pkl")):
-        for n, m in stage("hair", hair).items():
-            put(m, M({"Suiren_Hair": "SU_Hair", "Suiren_HairPlate": "SU_HairPlate", "Suiren_HairCap": "SU_HairCap"}[n], {"Suiren_Hair": "hair.png", "Suiren_HairPlate": "dome.png"}.get(n)), "Hair")
+    def uniform():
+        from suiren import uniform as U
+        r, J = U.build(); U.paint(os.path.join(TEX, "cloth.png")); return r, J
+    parts = stage("head", head)
+    from suiren import rig
+    have = lambda n: want(n) or os.path.exists(os.path.join(WORK, f"part_{n}.pkl")); hr = stage("hair", hair) if have("hair") else {}; un, joints = stage("uniform", uniform) if have("uniform") else ({}, None)
+    BN = rig.assign({**parts, **hr, **un}, joints) if joints else None
+    mats = dict(Suiren_Head=[M("SU_Skin", "face.png"), M("SU_LidWall"), M("SU_Mouth")], Suiren_Lashes=M("SU_Lash"), Suiren_Brows=M("SU_Brow"), Suiren_Mouth=M("SU_Mouth"), Suiren_MouthLine=M("SU_Lash"), Suiren_Ears=M("SU_Ear", "ear.png"))
+    for n, m in parts.items():
+        put(m, mats.get(n) or M("SU_Iris" if n.endswith("Iris") else "SU_Eye", "iris.png" if n.endswith("Iris") else None), "Head")
+    for n, m in hr.items():
+        put(m, M({"Suiren_Hair": "SU_Hair", "Suiren_HairPlate": "SU_HairPlate", "Suiren_HairCap": "SU_HairCap"}[n], {"Suiren_Hair": "hair.png", "Suiren_HairPlate": "dome.png"}.get(n)), "Hair")
+    for n, m in un.items():
+        put(m, [M("SU_Cloth", "cloth.png"), M("SU_ClothB", "body.png")] if n == "Suiren_Uniform" else M(dict(Suiren_Uniform="SU_Cloth", Suiren_Gold="SU_Gold", Suiren_Gem="SU_Gem", Suiren_Hands="SU_SkinBody")[n], "cloth.png" if n == "Suiren_Uniform" else None), "Body")
+    if BN: rig.armature(BN, list(made), B.collection("Rig")); log("骨", len(BN))
     log("部品", len(made))
     bpy.ops.wm.save_as_mainfile(filepath=os.path.join(WORK, "stage.blend"), compress=False)
     bpy.ops.export_scene.gltf(filepath=os.path.join(OUT, "suiren.glb"), export_format="GLB", export_yup=True, export_apply=False, export_morph=True, export_morph_normal=False, export_skins=True, export_animations=True,
