@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadModel } from './model.js';
 import { light, hairView } from './toon.js';
 import { Rig } from './rig.js';
+import { Volume } from './volume.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const FACE = { Neutral: {}, Smile: { Smile: 1.7, HalfLid: .3, BrowUp: .35 }, Joy: { Joy: 1, Laugh: .8, BrowUp: .5 }, Calm: { HalfLid: 1.15, Smile: .5 }, Wink: { Wink_L: 1, Smile: 1.6, BrowUp: .3 }, Angry: { BrowAngry: 1.8, EyeAngry: 1.1, Frown: 1.5 }, Sad: { BrowSad: 1.9, EyeSad: 1.2, Frown: 1.4 }, Surprise: { Wide: 1, BrowUp: 1.3, O: .8 }, Vacant: { Vacant: 1, BrowSad: .7 }, Talk: {} };
@@ -22,7 +23,7 @@ async function start() {
   let goal = null; const pose = (k) => { const [t, d, az, el] = VIEW[k], a = az * Math.PI / 180, e = el * Math.PI / 180, wide = Math.max(1, .62 / Math.min(cam.aspect, .62)), r = d * (k === 'full' || k === 'side' || k === 'back' ? Math.max(1, .56 / cam.aspect) : Math.max(1, .80 / cam.aspect)) * (wide > 1 ? 1 : 1), T = new THREE.Vector3(...t); return { t: T, p: T.clone().add(new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e)).multiplyScalar(r)) }; };
   const resize = () => { const w = stage.clientWidth, h = stage.clientHeight; if (!w || !h) return; renderer.setSize(w, h, false); cam.aspect = w / h; cam.updateProjectionMatrix(); light.uPix.value = 2 * Math.tan(cam.fov * Math.PI / 360) / h; }; resize(); new ResizeObserver(() => { resize(); }).observe(stage);
   let view = new URLSearchParams(location.search).get('view') || 'full'; if (!VIEW[view]) view = 'full'; const v0 = pose(view); cam.position.copy(v0.p); ctl.target.copy(v0.t); ctl.update();
-  status.textContent = 'モデルを読み込んでいます…'; const info = await (await fetch('model/info.json', { cache: 'no-cache' })).json(); const m = await loadModel('model/', info, small ? 'tex-s' : 'tex'); const rig = new Rig(m.root); scene.add(m.root);
+  status.textContent = 'モデルを読み込んでいます…'; const info = await (await fetch('model/info.json', { cache: 'no-cache' })).json(); const m = await loadModel('model/', info, small ? 'tex-s' : 'tex'); const rig = new Rig(m.root); scene.add(m.root); const vol = new Volume(renderer, scene, m, rig, small ? .5 : 1);
   const g = document.createElement('canvas'); g.width = g.height = 128; const x = g.getContext('2d'), gr = x.createRadialGradient(64, 64, 4, 64, 64, 64); gr.addColorStop(0, 'rgba(40,30,55,.42)'); gr.addColorStop(.55, 'rgba(40,30,55,.16)'); gr.addColorStop(1, 'rgba(40,30,55,0)'); x.fillStyle = gr; x.fillRect(0, 0, 128, 128);
   const sh = new THREE.Mesh(new THREE.PlaneGeometry(1.15, .8), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(g), transparent: true, depthWrite: false })); sh.rotation.x = -Math.PI / 2; sh.position.y = .001; scene.add(sh);
   press('[data-view]', $(`[data-view=${view}]`));
@@ -46,7 +47,7 @@ async function start() {
     const to = { ...FACE[S.face] }; if (S.face === 'Talk') { talk += dt; const q = ['A', 'I', 'U', 'E', 'O'], i = Math.floor(talk * 5.2) % 5, e = Math.sin((talk * 5.2 % 1) * Math.PI); to[q[(i * 3) % 5]] = .85 * e; }
     blink -= dt; if (blink < -.16) blink = 2 + Math.random() * 3.6; const b = blink < 0 && !still ? Math.sin(Math.min(1, -blink / .16) * Math.PI) : 0, shut = Math.max(cur.Joy || 0, cur.Wink_L || 0);
     for (const k of keys) { const v = to[k] || 0; cur[k] = (cur[k] || 0) + (v - (cur[k] || 0)) * (1 - Math.exp(-dt * (S.face === 'Talk' ? 24 : 11))); }
-    const o = { ...cur }; if (b) { o.Blink = b * (1 - shut); for (const k of ['HalfLid', 'EyeAngry', 'EyeSad', 'Wide']) o[k] = (o[k] || 0) * (1 - b); } m.setFace(o); hairView(headAz(), dt); renderer.render(scene, cam);
+    const o = { ...cur }; if (b) { o.Blink = b * (1 - shut); for (const k of ['HalfLid', 'EyeAngry', 'EyeSad', 'Wide']) o[k] = (o[k] || 0) * (1 - b); } m.setFace(o); hairView(headAz(), dt); vol.render(cam);
   };
   renderer.setAnimationLoop(tick); document.body.classList.add('ready'); status.textContent = ''; window.suiren = { rig, m, cam, ctl, S };
   document.addEventListener('visibilitychange', () => { last = performance.now(); });

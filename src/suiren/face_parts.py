@@ -401,7 +401,7 @@ def paint_face(face, out, size=2048):
     # 首: 顎の落ち影
     neck = ns.astype(float)
     shade = 1404 + .016 * x ** 2 + .12 * x
-    c.mix("#c98878", .80 * neck * smoothstep(-9, 9, z - shade) * smoothstep(40, 15, y))
+    c.mix("#cb8e82", .72 * lerp(.42, 1.0, smoothstep(1398, 1444, z)) * neck * smoothstep(-9, 9, z - shade) * smoothstep(40, 15, y))
     c.mix("#cf9384", .55 * neck * smoothstep(20, 60, y) * smoothstep(1395, 1420, z))
     c.mix("#e3ad9d", .55 * stroke(ax, z, [(6, 1358), (16, 1354), (40, 1352), (70, 1357)], [2.0, 3.0, 2.4, 1.0], 1.8) * smoothstep(10, -10, y))
     c.mix("#e3ad9d", .5 * blob(x, z, 0, 1356, 5.5, 6) * smoothstep(10, -10, y) * ns)

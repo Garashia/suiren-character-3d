@@ -260,8 +260,10 @@ class Hair:
                 q = np.clip(1582 - z, 0, None); turn = 1.05 * smoothstep(48, 104, back) * np.where(q < 50, q * q / 100, q - 25)          # 後頭部の丸みから、角を立てずに曲げる
             else:
                 turn = 0
-            line = gaussian_filter1d(d[j], 2.5, mode="nearest") - sl * (1550 - z) - turn; line = np.where(back > 48, np.maximum(line, 4.0), line) if v in ("SR", "SL") else line
-            d = lerp(d, line, smoothstep(1562, 1538, z))
+            line = gaussian_filter1d(d[j], 2.5, mode="nearest") - sl * (1550 - z)
+            d = lerp(d, line, smoothstep(1562, 1538, z)) - turn
+            if v in ("SR", "SL"):
+                g = d - 4.0; d = np.where(back > 48, lerp(d, 4.0 + (g + np.sqrt(g * g + 60.0)) / 2, smoothstep(48, 70, back)), d)          # 首の芯より内側へは入れない。境目に段を作らない
             if v in HUG:                                          # 奥の束は、頬の真横（耳の前）に垂れている。手前に置くと、少し正面を向いただけで頬と目にかぶる
                 S = self.sh.cast(v, uz, 0.0); r = S - C; skin = np.where(np.linalg.norm(r, axis=1) - self.sh.R(r, 0.0) < 1.5, S @ D - 1.0, -99).reshape(X.shape)          # 肌より奥へは入れない
                 d = lerp(d, np.maximum(-14 - .10 * (1550 - z), gaussian_filter(skin, .7)), smoothstep(48, 63, HUG[v][0] * uz[:, 0].reshape(X.shape)) * smoothstep(1596, 1556, z))
