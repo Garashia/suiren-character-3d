@@ -22,3 +22,6 @@ python src/package_model.py
 ```
 
 生成すると `Suiren.blend` と `docs/model/suiren.glb` が得られます。公開ページのモデルは転送単位に圧縮・分割してあります。
+
+### 画像プレビュー
+`blender -b Suiren.blend -t 4 --python src/render_views.py` で4方向の画像を出力できます。WebGL非対応ブラウザは画像プレビューとGLBダウンロードを利用できます。
