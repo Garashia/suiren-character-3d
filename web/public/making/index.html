@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f0f3">
+<title>睡蓮 制作記録</title>
+<meta name="description" content="睡蓮の3Dモデルを、設定画と並べて比べた記録。">
+<style>
+:root{--ink:#241f29;--sub:#5f5768;--line:#cbc3d1;--paper:#f4f0f3;--gold:#7d5d31;color-scheme:light;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--paper);line-height:1.85}
+*{box-sizing:border-box}body{margin:0}main{max-width:900px;margin:auto;padding:22px 18px 64px}
+a{color:var(--gold);text-underline-offset:.25em}nav{display:flex;flex-wrap:wrap;gap:4px 22px}nav a{display:inline-flex;align-items:center;min-height:44px}
+h1{font:500 clamp(1.7rem,6vw,2.4rem)/1.4 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;margin:18px 0 8px}h2{font-size:1.2rem;margin:52px 0 10px;padding-top:14px;border-top:3px solid var(--ink);box-shadow:inset 0 2px 0 #c9a26c}
+p{margin:.7em 0;max-width:42em}figure{margin:18px 0}figure img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line)}figcaption{margin-top:8px;font-size:.88rem;color:var(--sub);line-height:1.7}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;margin:14px 0}dt{color:var(--sub)}dd{margin:0}li{margin:.45em 0}ul{padding-left:1.3em;max-width:42em}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../">睡蓮 3D へ戻る</a><a href="../references/silver-prince/">設定画 13枚</a></nav>
+<h1>睡蓮 制作記録</h1>
+<p>設定画と同じ角度で撮り、並べて確かめながら作りました。比較の図は、設定画と今のモデルを同じ縮尺で並べています。</p>
+<dl><dt>身長</dt><dd>1740 mm（頭頂から靴底まで）</dd><dt>面の数</dt><dd>三角形 約21万</dd><dt>骨</dt><dd>87本（指、髪、燕尾、片マントを含む）</dd><dt>表情の部品</dt><dd>25種類</dd></dl>
+
+<h2>正面</h2>
+<figure><img src="front.webp" width="2000" height="1500" alt="左が設定画、右が3Dモデルの正面全身。金の肩飾りの付いた黒い軍服と、紫とクリーム色の髪が同じ位置に並ぶ"><figcaption>左が設定画、右が3Dモデル。輪郭の重なりは 93.8%、輪郭のずれは平均 4.7 mm、最大 41.6 mm です。</figcaption></figure>
+
+<h2>横と後ろ</h2>
+<figure><img src="turn.webp" loading="lazy" width="1500" height="2000" alt="上段が設定画、下段が3Dモデル。右真横、真後ろ、左真横の全身"><figcaption>上が設定画、下が3Dモデル。</figcaption></figure>
+
+<h2>髪</h2>
+<p>髪は、8枚の絵を髪の形に合わせた面へ載せ、見る角度に合わせて入れ替えています。正面と左右の斜めは設定画の絵なので、毛先や後れ毛まで絵の線がそのまま出ます。</p>
+<p>真横・斜め後ろ・真後ろは、全身図の小さな頭しか手本がありません。はじめはそれを拡大して貼っていたため、線がぼけ、束が太さのそろった帯に見えていました。そこで、斜めの絵から毛束を切り出し、次の決まりで描き直しました。</p>
+<ul><li>大きな束と細い束を混ぜ、同じ幅で並べない</li><li>先へ向かって細くし、毛先を2〜3本に割る</li><li>1つの束の曲がりは1回だけにする</li><li>頭の丸みに沿って下り、頬骨の下からは重さでまっすぐ垂れる</li></ul>
+<figure><img src="head.webp" loading="lazy" width="1800" height="2400" alt="6方向の頭部。1段目と3段目が設定画、2段目と4段目が3Dモデル"><figcaption>1段目と3段目が設定画、2段目と4段目が3Dモデル。4段目の真横と真後ろは描き直した髪です。</figcaption></figure>
+<p>斜めや横から見て顔が欠けないかは、髪を外した顔と重ねて10°ごとに調べました。左右90°までの19方向で、顔の輪郭が背景に抜ける所はありません。向こう側の毛束は、頬の奥へ下げています。</p>
+<figure><img src="side.webp" loading="lazy" width="1800" height="1120" alt="左右の横顔に近い角度と斜めの頭部、6方向"><figcaption>左右45°、60°、75°から見たところ。</figcaption></figure>
+
+<h2>後頭部</h2>
+<p>最初の後頭部は、同じ太さの長い束が襟の上まで並び、すだれのように見えました。真ん中の縦線も尖っていました。髪の土台を真ん中の線の点だけで決めていたため、左右がそこから落ち込んでいたのが原因です。</p>
+<ul><li>頭の幅と奥行きに合う丸い断面を置き、中央の尾根をなくす。中央の丸みの半径は 50〜76 mm から 88〜145 mm になりました</li><li>つむじから渦を巻くように下ろし、色の境目がまっすぐな縦線にならないようにする</li><li>大きな上の層は首の中央へ集め、襟足は首に沿わせて襟の手前で終える</li><li>斜め後ろ用の絵を2枚足し、真後ろの絵を引き伸ばさない</li></ul>
+<figure><img src="nape.webp" loading="lazy" width="1800" height="1180" alt="後頭部の前後。上段が直す前、下段が直した後。左から、左斜め後ろ、真後ろ、右斜め後ろ"><figcaption>上が直す前、下が直した後。</figcaption></figure>
+
+<h2>横からの見せ方</h2>
+<p>真横の顔は、目と口が半分しか見えず、表情が伝わりにくい角度です。そこで、カメラが横へ回ると、首と頭と目をカメラの側へ向けるようにしました。真横から見ても、顔は約43°の斜めに見えます。後ろへ回るにつれて、頭は体の向きへ戻ります。</p>
+<figure><img src="profile.webp" loading="lazy" width="1920" height="1040" alt="横から見た顔の前後。上段は体の向きのままの横顔、下段は顔をカメラの側へ向けた状態"><figcaption>同じ位置のカメラから。上は体の向きのまま、下はカメラの側へ向けた状態です。「こちらを見る」を切ると上になります。</figcaption></figure>
+
+<h2>顔の輪郭と頬</h2>
+<p>素体図どおりに作ると、あごから頬までが直線になり、斜めから見ると頬がこけました。あごの直線を曲線に直し、口の高さの頬を前へふくらませています。正面の顔の幅は、口より上ではほとんど変えていません。</p>
+<p>肌には、頬のためのマップも1枚重ねました。輪郭へ回り込む所に血色を足し、影の境目に薄い赤みを入れます。</p>
+<figure><img src="cheek.webp" loading="lazy" width="1920" height="525" alt="顔の輪郭の前後。左の2つは正面、右の2つは斜め。直す前はあごが鋭く、直した後は頬がふくらんであご先が丸い"><figcaption>左から、正面の直す前と後、斜めの直す前と後（髪を外した状態）。</figcaption></figure>
+<p>顔を水平に切って調べると、額・口まわり・あごの中央が、尾根のように細くせり出していました。額は頭の幅に合う丸みへ、口まわりは歯並びの弧に近い丸みへ直しています。中央の丸みの半径は、額で 43 mm から 59 mm、口の高さで 14 mm から 25 mm になりました。横顔の線は変えていません。</p>
+<figure><img src="center.webp" loading="lazy" width="1650" height="1100" alt="色を付けない頭部。上段が直す前、下段が直した後。左から正面、斜め、上から"><figcaption>上が直す前、下が直した後。横から光を当て、色と髪を外しています。</figcaption></figure>
+
+<h2>顔と髪の立体感</h2>
+<p>顔も髪も、最初はのっぺりして見えました。原因は形ではなく塗り方です。顔全体と髪の表側が「明るい側」に入っていて、正面と斜め35°では、陰影を切っても絵が変わりませんでした（差 0.0%）。頬の影をおさえるためのマップが、顔全体に効いていたためです。</p>
+<ul><li>細かな面の向きではなく、頭の丸みに沿ってなだらかに陰影をつける</li><li>前髪と横髪の影を、顔と白目に落とす</li><li>髪の際を少し暗くして、顔より手前にあると分かるようにする</li><li>首の影は、あごから離れるほど明るくする</li></ul>
+<figure><img src="volume.webp" loading="lazy" width="1920" height="521" alt="顔と髪の陰影の前後。左の2つは正面、右の2つは斜め。直した後は、頬と髪に丸みの陰影があり、前髪の影が額と頬に落ちている"><figcaption>左から、正面の直す前と後、斜めの直す前と後。</figcaption></figure>
+<h2>目</h2>
+<p>まつげ、まぶた、白目は、目だけを描いた設定画を貼っています。顔の角度図は目の形が1枚ごとに少し違うため、使っていません。瞳は、最初の元画像から水色の右目と薄紫の左目を取り出し、ひし形の光や下側の淡い光も入れました。斜めから見て目が出っ張らないよう、目尻側を顔の丸みに沿って奥へ回しています。</p>
+<figure><img src="eyes.webp" loading="lazy" width="2000" height="960" alt="左が目の設定画、右が3Dモデル。上から、いつもの目、笑顔の閉じた目、見開いた目"><figcaption>左が目の設定画、右が3Dモデル（髪と眉を外した状態）。</figcaption></figure>
+
+<h2>表情</h2>
+<p>目は形を変えず、設定画に描かれた7種類の絵を切り替えています。まばたきは、伏し目と閉じ目をはさんで動きます。</p>
+<figure><img src="faces.webp" loading="lazy" width="1350" height="1350" alt="9つの表情。いつもの、微笑み、笑顔、伏し目、ウインク、怒り、悲しみ、驚き、虚ろ"><figcaption>上段の左から、いつもの・微笑み・笑顔。中段は、伏し目・ウインク・怒り。下段は、悲しみ・驚き・虚ろ。虚ろでは、瞳孔と光を消しています。</figcaption></figure>
+
+<h2>ポーズ</h2>
+<figure><img src="poses.webp" loading="lazy" width="1600" height="1534" alt="設定画の姿勢、立ち姿、腰に手、お辞儀、手を差し出す、考える、手を振る、後ろ姿"><figcaption>髪、燕尾、片マントは、体の動きを追って揺れます。</figcaption></figure>
+
+<h2>設定画と違うところ</h2>
+<ul>
+<li>真横・斜め後ろ・真後ろの髪は描き直しなので、束の並びが設定画と同じではありません。</li>
+<li>髪の絵が入れ替わる角度で、毛先の形が少し変わります。真上や真下に近い角度は、絵がないため粗く見えます。</li>
+<li>横顔は、設定画より鼻先が後ろにあります。</li>
+<li>あご先は素体図より丸く、頬もふっくらさせています。口まわりも、素体図より中央をなだらかにしました。設定画は目安にし、不自然に尖る所は実際の顔の丸みを優先しています。</li>
+<li>瞳は、目の設定画より少し大きくしています。元画像の瞳の大きさに寄せるためです。</li>
+<li>後ろの裾が、設定画より少し長くなっています。</li>
+<li>カフスの後ろ側は、模様のない白です。</li>
+<li>保存できる GLB には、角度による髪の入れ替え、頬のマップ、顔と髪の陰影、横で顔を向ける動き、ポーズ・揺れの動きが入っていません。骨と表情は入っています。</li>
+</ul>
+
+<h2>使った画像</h2>
+<p>服の模様、髪の線、目のまわりは、設定画の画素を切り出してモデルに貼っています。瞳は元画像から取り出した色を下地にして、光と縁を描き足しました。拡大は手元の処理だけで行い、画像を外部のサービスへは送っていません。形は、設定画から測った寸法をもとにプログラムで作っています。</p>
+</main>
+</body>
+</html>

@@ -1,0 +1,14 @@
+// 使い方: node tools/shot.mjs 出力.png '[{"az":0,"scale":0.4}, ...]' [列数]   複数の絵は 1 枚に並べる
+import { createServer } from 'node:http'; import { readFileSync, existsSync, mkdirSync } from 'node:fs'; import { join, dirname, extname } from 'node:path'; import { fileURLToPath } from 'node:url'; import { createRequire } from 'node:module';
+const root = join(dirname(fileURLToPath(import.meta.url)), '..'), req = createRequire(join(root, 'web/x.js')), { chromium } = createRequire('/')('playwright'), esbuild = req('esbuild');
+mkdirSync(join(root, 'work'), { recursive: true });
+await esbuild.build({ entryPoints: [join(root, 'web/src/shot.js')], bundle: true, format: 'esm', outfile: join(root, 'work/shot.js'), nodePaths: [join(root, 'web/node_modules')], logLevel: 'error' });
+const mime = { '.js': 'text/javascript', '.json': 'application/json', '.webp': 'image/webp', '.glb': 'model/gltf-binary' };
+const srv = createServer((q, r) => { const u = q.url.split('?')[0]; if (u === '/') { r.setHeader('content-type', 'text/html'); return r.end('<!doctype html><body><script type="module" src="/shot.js"></script>'); } const f = u === '/shot.js' ? join(root, 'work/shot.js') : join(root, 'work', u); if (!existsSync(f)) { r.statusCode = 404; return r.end(); } r.setHeader('content-type', mime[extname(f)] || 'application/octet-stream'); r.end(readFileSync(f)); }).listen(0);
+const [out, js, cols = 0] = process.argv.slice(2), jobs = JSON.parse(js), b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage();
+p.on('pageerror', (e) => console.error('PAGE', e.message)); let logs = 0; p.on('console', (m) => { if (m.type() === 'error' && logs++ < 2) console.error('LOG', m.text().slice(0, 500)); });
+await p.goto(`http://localhost:${srv.address().port}/`); await p.waitForFunction(() => window.ready); await p.evaluate(() => window.ready);
+const urls = []; for (const j of jobs) urls.push([await p.evaluate((j) => { window.shot(j); return document.querySelector('canvas').toDataURL('image/png'); }, j), j.w || 800, j.h || 800]);
+const n = +cols || urls.length, cw = Math.max(...urls.map((u) => u[1])), ch = Math.max(...urls.map((u) => u[2])), rows = Math.ceil(urls.length / n);
+const data = await p.evaluate(async ({ urls, n, cw, ch, rows }) => { const c = document.createElement('canvas'); c.width = cw * n; c.height = ch * rows; const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); for (let i = 0; i < urls.length; i++) { const im = new Image(); im.src = urls[i][0]; await im.decode(); g.drawImage(im, (i % n) * cw, Math.floor(i / n) * ch); } return c.toDataURL('image/png'); }, { urls, n, cw, ch, rows });
+(await import('node:fs')).writeFileSync(out, Buffer.from(data.split(',')[1], 'base64')); await b.close(); srv.close(); console.log(out, cw * n, ch * rows);
