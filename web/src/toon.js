@@ -152,13 +152,29 @@ export function toon(name, map, lift) {
     uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null } } });
   m.userData.style = s; return m;
 }
-// 見る角度（頭の正面から、本人の左が +。度）ごとに、どの絵の毛束を見せるか
-const fade = (x, a, b) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
-export function hairView(az) {
-  // 次の絵が出きってから前の絵を消す。両方が半分になると、奥の顔が透けるため
-  const L = az >= 0, a = Math.abs(az), f = 1 - fade(a, 23, 30), d = fade(a, 16, 23) * (1 - fade(a, 68, 76)), s = fade(a, 60, 68) * (1 - fade(a, 134, 144)), b = fade(a, 124, 134), un = 1 - fade(a, 66, 80), mid = 0;
-  light.uAz.value = az; const lk = light.locks;                       // なぞった束そのもの（0 = 絵の面だけ）
-  light.uView.value = [f * lk, L ? 0 : d * lk, L ? d * lk : 0, L ? 0 : mid, mid, L ? mid : 0, un, 1, f, L ? 0 : d, L ? d : 0, L ? 0 : s, b, L ? s : 0, 1, 1];
+// 見る角度（頭の正面から、本人の左が +。度）に合う絵の髪を出す。uView の番号は 8 正面, 9 右斜め, 10 左斜め, 11 右真横, 12 真後ろ, 13 左真横, 6 は隙間用の束。
+// 新しい絵が出きってから前の絵を消す（両方が半分になると奥の顔が透ける）。dt を渡さなければ、すぐ切り替える
+const norm = (az) => ((az + 540) % 360) - 180;
+const pick = (az) => {
+  const n = norm(az), a = Math.abs(n), left = n >= 0;
+  if (a < 21) return 8;
+  if (a < 65) return left ? 10 : 9;
+  if (a < 127) return left ? 13 : 11;
+  return 12;
+};
+let zone = 0;
+const HW = new Array(16).fill(0);
+HW[7] = 1; HW[14] = 1; HW[15] = 1;
+light.uView.value = HW;
+export function hairView(az, dt) {
+  light.uAz.value = az; light.uView.value = HW;
+  const now = dt === undefined, k = now ? 1 : dt / 0.16;
+  // 境目で行ったり来たりしないよう、少し行き過ぎてから替える
+  if (now || !zone || (pick(az - 2.5) !== zone && pick(az + 2.5) !== zone)) zone = pick(az);
+  HW[zone] = Math.min(1, HW[zone] + k);
+  if (HW[zone] >= 1) for (let i = 8; i < 14; i++) if (i !== zone) HW[i] = Math.max(0, HW[i] - k);
+  const un = zone < 11 ? 1 : 0;
+  HW[6] = un > HW[6] ? Math.min(1, HW[6] + k) : Math.max(un, HW[6] - k);
 }
 export function outline(name, map) {
   const s = { ...D, ...(STYLE[name] || {}) }; if (!s.line) return null;

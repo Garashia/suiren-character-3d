@@ -453,9 +453,9 @@ def mouth_line(face, G, e):
     q = resample(G[up[:, 0], up[:, 1]], n)
     p = resample(G[lo[:, 0], lo[:, 1]], n)
     s = np.abs(np.linspace(-1, 1, n))
-    t = curve([0, .32, .50, .75, .93, 1], [.18, .22, .42, .42, .22, .04])(s) * FP.mouth_line
-    t = t * lerp(.42, 1, float(np.clip((q[n // 2, 2] - p[n // 2, 2]) / 1.3, 0, 1)))        # 閉じた口は細い 1 本の線にする
-    out = q - [0, .30, 0]
+    t = curve([0, .32, .50, .75, .93, 1], [.24, .27, .42, .42, .24, .04])(s) * FP.mouth_line
+    t = t * lerp(.80, 1, float(np.clip((q[n // 2, 2] - p[n // 2, 2]) / 1.3, 0, 1)))        # 閉じた口は細い 1 本の線にする
+    out = q - [0, .62, 0]
     ext = np.sign(q[:, 0]) * smoothstep(.88, 1, s) * .5                # 口角の外へわずかに払う
     out[:, 0] += ext
     A, B = out - np.stack([0 * t, 0 * t, t * .9], 1), out + np.stack([0 * t, 0 * t, t], 1)

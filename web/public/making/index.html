@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#f4f0f3">
+<title>睡蓮 制作記録</title>
+<meta name="description" content="睡蓮の3Dモデルを、設定画と並べて比べた記録。">
+<style>
+:root{--ink:#241f29;--sub:#5f5768;--line:#cbc3d1;--paper:#f4f0f3;--gold:#7d5d31;color-scheme:light;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--paper);line-height:1.85}
+*{box-sizing:border-box}body{margin:0}main{max-width:900px;margin:auto;padding:22px 18px 64px}
+a{color:var(--gold);text-underline-offset:.25em}nav{display:flex;flex-wrap:wrap;gap:4px 22px}nav a{display:inline-flex;align-items:center;min-height:44px}
+h1{font:500 clamp(1.7rem,6vw,2.4rem)/1.4 "Hiragino Mincho ProN","Yu Mincho","Noto Serif JP",serif;margin:18px 0 8px}h2{font-size:1.2rem;margin:52px 0 10px;padding-top:14px;border-top:3px solid var(--ink);box-shadow:inset 0 2px 0 #c9a26c}
+p{margin:.7em 0;max-width:42em}figure{margin:18px 0}figure img{display:block;width:100%;height:auto;background:#fff;border:1px solid var(--line)}figcaption{margin-top:8px;font-size:.88rem;color:var(--sub);line-height:1.7}
+dl{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;margin:14px 0}dt{color:var(--sub)}dd{margin:0}li{margin:.45em 0}ul{padding-left:1.3em;max-width:42em}
+</style>
+</head>
+<body>
+<main>
+<nav><a href="../">睡蓮 3D へ戻る</a><a href="../references/silver-prince/">設定画 13枚</a></nav>
+<h1>睡蓮 制作記録</h1>
+<p>設定画と同じ角度で撮り、並べて確かめながら作りました。比較の図は、設定画と今のモデルを同じ縮尺で並べています。</p>
+<dl><dt>身長</dt><dd>1740 mm（頭頂から靴底まで）</dd><dt>面の数</dt><dd>三角形 約21万</dd><dt>骨</dt><dd>87本（指、髪、燕尾、片マントを含む）</dd><dt>表情の部品</dt><dd>25種類</dd></dl>
+
+<h2>正面</h2>
+<figure><img src="front.webp" width="2000" height="1500" alt="左が設定画、右が3Dモデルの正面全身。金の肩飾りの付いた黒い軍服と、紫とクリーム色の髪が同じ位置に並ぶ"><figcaption>左が設定画、右が3Dモデル。輪郭の重なりは 93.8%、輪郭のずれは平均 4.6 mm、最大 41.6 mm です。</figcaption></figure>
+
+<h2>横と後ろ</h2>
+<figure><img src="turn.webp" loading="lazy" width="1500" height="2000" alt="上段が設定画、下段が3Dモデル。右真横、真後ろ、左真横の全身"><figcaption>上が設定画、下が3Dモデル。</figcaption></figure>
+
+<h2>髪</h2>
+<p>設定画には、正面・左右の斜め・左右の真横・真後ろの6方向の髪が描かれています。その絵を髪の形に合わせた面へ載せ、見る角度に合わせて入れ替えています。描かれた角度では、毛先や後れ毛まで絵の線がそのまま出ます。</p>
+<figure><img src="head.webp" loading="lazy" width="1800" height="2400" alt="6方向の頭部。1段目と3段目が設定画、2段目と4段目が3Dモデル"><figcaption>1段目と3段目が設定画、2段目と4段目が3Dモデル。</figcaption></figure>
+
+<h2>表情</h2>
+<figure><img src="faces.webp" loading="lazy" width="1800" height="900" alt="8つの表情。いつもの、微笑み、笑顔、伏し目、ウインク、怒り、悲しみ、驚き"><figcaption>上段の左から、いつもの・微笑み・笑顔・伏し目。下段の左から、ウインク・怒り・悲しみ・驚き。</figcaption></figure>
+
+<h2>ポーズ</h2>
+<figure><img src="poses.webp" loading="lazy" width="1600" height="1534" alt="設定画の姿勢、立ち姿、腰に手、お辞儀、手を差し出す、考える、手を振る、後ろ姿"><figcaption>髪、燕尾、片マントは、体の動きを追って揺れます。</figcaption></figure>
+
+<h2>設定画と違うところ</h2>
+<ul>
+<li>髪は、描かれた6方向の中間の角度で線が重なったり、少しゆがんだりします。真上や真下に近い角度は、絵がないため粗く見えます。</li>
+<li>横顔は、設定画より鼻先が後ろにあります。真横の髪は、その差に合わせて前側だけ縮めています。</li>
+<li>後ろの裾が、設定画より少し長くなっています。</li>
+<li>カフスの後ろ側は、模様のない白です。</li>
+<li>保存できる GLB には、角度による髪の入れ替えと、ポーズ・揺れの動きが入っていません。骨と表情は入っています。</li>
+</ul>
+
+<h2>使った画像</h2>
+<p>服の模様、髪の線、瞳は、設定画の画素を切り出してモデルに貼っています。拡大は手元の処理だけで行い、画像を外部のサービスへは送っていません。形は、設定画から測った寸法をもとにプログラムで作っています。</p>
+</main>
+</body>
+</html>
