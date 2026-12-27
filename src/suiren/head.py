@@ -5,7 +5,7 @@
 その上に経緯度グリッドを張り、目と口の輪郭へ頂点を調和写像で寄せる。
 """
 import numpy as np
-from scipy.ndimage import map_coordinates, spline_filter
+from scipy.ndimage import gaussian_filter1d, map_coordinates, spline_filter
 from .core import *
 from .params import P as FP
 
@@ -171,6 +171,34 @@ def _shape_side(p):
     return x, y, z + FP.chin_z * c
 
 
+# --------------------------------------------------------- 頬とあごの柔らかさ
+# 素体図の輪郭は、あご先から頬まで直線で、斜めから見ると頬がこける。立ち絵と元画像の、ふっくらした頬と丸いあごに寄せる
+SOFT_Z = [1447, 1450, 1453, 1456, 1462, 1468, 1474, 1480, 1486, 1492, 1498, 1510, 1522, 1534, 1546]
+SOFT_W0 = [4.0, 9.9, 14.6, 18.8, 27.5, 35.0, 42.5, 48.8, 53.2, 56.3, 58.6, 63.1, 67.8, 71.4, 74.3]        # 素体図どおりの、正面の半幅
+SOFT_W1 = [6.5, 14.8, 20.4, 24.9, 32.5, 39.0, 44.9, 49.9, 54.2, 57.7, 60.6, 65.1, 68.6, 71.5, 74.3]       # 直線をなくし、上へ行くほどゆるやかに広がる曲線
+
+CHEEK_Z = [1447, 1456, 1464, 1472, 1480, 1488, 1496, 1504, 1512, 1520, 1528, 1536, 1546]                 # 頬を前へ出す量 (mm)
+CHEEK_H = [0, .8, 2.4, 4.6, 6.8, 8.6, 9.8, 10.2, 9.6, 7.8, 5.0, 2.0, 0]
+
+
+def _smooth_table(zs, v):
+    """表を 1 mm 刻みのなめらかな曲線にする。折れ線のままだと面に折り目が付き、頬に横すじが出る"""
+    g = np.arange(1400, 1601.0); return g, gaussian_filter1d(np.interp(g, zs, v), 3.0)
+
+
+_KZ, _K = _smooth_table(SOFT_Z, np.divide(SOFT_W1, SOFT_W0) - 1)
+_HZ, _H = _smooth_table(CHEEK_Z, CHEEK_H)
+
+
+def soften(P):
+    """頬を前へふくらませ（正面の輪郭は変わらない）、あごの幅を曲線に直す"""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]; a = np.abs(x)
+    k = np.interp(z, _KZ, _K)
+    low = smoothstep(1480, 1464, z); w = low * smoothstep(6, -26, y) + (1 - low) * smoothstep(60, 15, y)
+    h = np.interp(z, _HZ, _H); c = h * np.exp(-(np.maximum(47 - a, 0) / 17) ** 2 - (np.maximum(a - 47, 0) / 13) ** 2) * smoothstep(12, -25, y)
+    return np.stack([x * (1 + FP.chin_soft * k * w), y - FP.soft * c, z], -1)
+
+
 class Skull:
     def __init__(self):
         pts = [(0, y, z + (FP.chin_z * float(smoothstep(1470, 1452, z)) if y < -30 else 0)) for y, z in MID]
@@ -260,6 +288,7 @@ class Skull:
         P = self.base(th, ph)
         P = P.copy()
         P[..., 1] -= self.relief(P)
+        P = soften(P)
         P[..., 1] = self.fit_eye(P)
         return P
 

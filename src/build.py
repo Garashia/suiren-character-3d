@@ -101,7 +101,8 @@ def main():
     tex = []
     for f in sorted(os.listdir(TEX)):
         if f.endswith(".png") and f not in ("eyes.png", "iris.png"):
-            n = f[:-4]; im = Image.open(os.path.join(TEX, f)); im.save(os.path.join(PUB, n + ".webp"), quality=90, method=4, exact=n.startswith("eyes")); im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(os.path.join(PUB + "-s", n + ".webp"), quality=88, method=4, exact=n.startswith("eyes")); tex.append(n)
+            # 顔はなめらかな濃淡だけなので、圧縮で段や輪が出ないよう無劣化にする
+            n = f[:-4]; im = Image.open(os.path.join(TEX, f)); kw = dict(method=4, lossless=n.startswith("face"), exact=n.startswith("eyes")); im.save(os.path.join(PUB, n + ".webp"), quality=90, **kw); im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(os.path.join(PUB + "-s", n + ".webp"), quality=88, **kw); tex.append(n)
     json.dump(dict(tex=tex, mark=hashlib.sha256(open(os.path.join(OUT, "suiren.glb"), "rb").read()).hexdigest()[:8]), open(os.path.join(OUT, "info.json"), "w"))
     log("書き出し", round(os.path.getsize(os.path.join(OUT, "suiren.glb")) / 1e6, 2), "MB")
     if "--release" in ARGS:                                      # 配布用: 絵を埋め込んだ GLB と、.blend

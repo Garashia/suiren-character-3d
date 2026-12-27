@@ -304,18 +304,27 @@ def facing_up(P):
 
 
 def paint_lift(face, out, size=1024):
-    """影をおさえる絵。白い所ほど影が付きにくく、黒い所は光の向きどおりに影が付く。
+    """柔らかい頬のマップ。1 枚の絵の R・G・B に別々の役目を持たせ、web/src/toon.js の SU_Skin が読む。
+
+    R 影をおさえる強さ: 白い所ほど影が付きにくく、黒い所は光の向きどおりに影が付く。
+    G 頬のまるみ: 見る向きに合わせて、正面を向く所は明るく、輪郭へ回り込む所ほど血色を足す。
+    B 影の境目ににじむ赤み: 肌が光を少し通して見えるようにする。
 
     頬の面は光の境目がまだらになりやすく、斜めの影が乗ると凹んで見える。顔の前面を白くし、
     耳の側とあごの裏へ向かって黒くすることで、影の境目が輪郭に沿ったなめらかな線になる。
     """
     P, ns, th = texels(face, size); x, y, z = P[..., 0], P[..., 1], P[..., 2]
     jaw = 1447 + (y + 66) * .72                                                      # あごの線の高さ
-    m = smoothstep(88, 88 - 34 * FP.lift_w, np.abs(th)) * smoothstep(1650, 1612, z)
-    m = m * (1 - smoothstep(-.30, -.78, facing_up(P)) * smoothstep(16, 6, z - jaw)) * ~ns
+    lo = smoothstep(1540, 1505, z); e = 88 + 26 * lo                                 # 頬の横は、耳の下まで影を乗せない（設定画の斜め顔と同じ。三角の影が出ると頬がこけて見える）
+    m = smoothstep(e, e - 34 * FP.lift_w, np.abs(th)) * smoothstep(1650, 1612, z)
+    m = m * (1 - .55 * smoothstep(-.42, -.88, facing_up(P)) * smoothstep(9, -1, z - jaw)) * ~ns
     from scipy.ndimage import gaussian_filter
-    m = gaussian_filter(m, size * .006, mode="nearest"); m[ns] = 0
-    Image.fromarray((np.clip(m[::-1], 0, 1) * 255 + .5).astype(np.uint8)).save(out)
+    m = gaussian_filter(m, size * .012, mode="nearest"); m[ns] = 0
+    ax = np.abs(x); g = smoothstep(1462, 1500, z) * smoothstep(1546, 1518, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y) * ~ns
+    g = np.maximum(g, .45 * smoothstep(1444, 1452, z) * smoothstep(1478, 1462, z) * smoothstep(-20, -44, y) * ~ns)          # あご先にも少し
+    b = np.where(ns, .45, smoothstep(1600, 1560, z) * smoothstep(60, 10, y))
+    g, b = (gaussian_filter(q, size * .010, mode="nearest") for q in (g, b))
+    Image.fromarray((np.clip(np.stack([m, g, b], -1)[::-1], 0, 1) * 255 + .5).astype(np.uint8)).save(out)
 
 
 def paint_face(face, out, size=2048):
@@ -327,7 +336,7 @@ def paint_face(face, out, size=2048):
     c = Canvas(s, s, FP.skin)
     lite = lerp(srgb(FP.skin), srgb("#fff4ec"), .55)
     c.mix(lite, .55 * blob(x, z, 0, 1595, 40, 26) * front)
-    c.mix(lite, .35 * blob(ax, z, 34, 1488, 18, 12) * front)
+    c.mix(lite, .30 * blob(ax, z, 36, 1500, 30, 24) * front)
     # 輪郭側と顎下の落ち影
     c.mix("#eebfae", .45 * smoothstep(52, 74, ax) * smoothstep(1450, 1500, z))
     # 頬と目元の赤み

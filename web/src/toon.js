@@ -68,6 +68,9 @@ void main() {
   #ifdef SHEET
   { float ly = vLock.x < 9.0 ? 1.0 : vLock.x < 11.0 ? 2.0 : (vLock.x > 12.0 && vLock.x < 13.0) ? 4.0 : 3.0; vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ly * 0.004, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 次に出る絵ほど手前に置き、重なりのちらつきを防ぐ
   #endif
+  #ifdef DEEP
+  { vec4 q = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.004, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 口の中は奥に置き、肌の裏にある袋のふちが頬へにじむのを防ぐ
+  #endif
   #ifdef OUTLINE
   gl_Position.z += 0.00002 * gl_Position.w;
   #endif
@@ -90,12 +93,15 @@ varying vec2 vUv0; varying vec3 vN, vP, vC; varying float vA;
 uniform sampler2D map;
 #endif
 #ifdef HAS_LIFT
-uniform sampler2D uLift;
+uniform sampler2D uLift; const float uCheek = 0.16;
 #endif
 ${LOCK}
 void main() {
   ${LOCK_CUT}
   vec3 N = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), V = normalize(cameraPosition - vP);
+  #ifdef DEEP
+  if (abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), V)) < 0.10) discard;      // ほぼ真横を向いた面は、画素の端で奥行きが狂い、肌の手前へ出てしまう
+  #endif
   vec4 t = vec4(uColor, 1.0);
   #ifdef HAS_MAP
   t *= texture2D(map, vUv0);
@@ -109,10 +115,15 @@ void main() {
   vec3 c = t.rgb * vC;
   float nl = dot(N, uLight);
   #ifdef HAS_LIFT
-  nl += texture2D(uLift, vUv0).r * 0.62;
+  vec3 sm = texture2D(uLift, vUv0).rgb; nl += sm.r * 0.62;                       // 柔らかい頬のマップ（R 影をおさえる / G まるみ / B 影の境目の赤み）
   #endif
   float lit = smoothstep(uThr - uSoft, uThr + uSoft, nl);
   c *= mix(uShade, vec3(1.0), lit);
+  #ifdef HAS_LIFT
+  { float f = max(dot(N, V), 0.0), edge = 1.0 - smoothstep(0.10, 0.80, f), top = smoothstep(0.55, 1.0, f);
+    c *= mix(vec3(1.0), vec3(1.0, 0.925, 0.915), sm.g * edge * 0.85); c += (1.0 - c) * sm.g * top * uCheek;
+    c *= mix(vec3(1.0), vec3(1.015, 0.968, 0.958), 4.0 * lit * (1.0 - lit) * sm.b); }
+  #endif
   vec3 H = normalize(uLight + V);
   c += uSpec * smoothstep(0.35, 0.75, pow(max(dot(N, H), 0.0), uSpecP)) * (0.35 + 0.65 * c);
   c += uRim * smoothstep(0.55, 0.95, 1.0 - abs(dot(N, V))) * vec3(0.75, 0.72, 0.9);
@@ -173,7 +184,7 @@ export function toon(name, map, lift) {
   const s = { ...D, ...(STYLE[name] || {}) }, defines = {};
   if (map) { map.colorSpace = THREE.NoColorSpace; map.anisotropy = 8; map.needsUpdate = true; defines.HAS_MAP = ''; }
   if (lift) { lift.colorSpace = THREE.NoColorSpace; lift.needsUpdate = true; defines.HAS_LIFT = ''; }
-  if (s.cut) defines.CUT = ''; if (s.lock) defines.LOCK = ''; if (name === 'SU_HairPlate') defines.PLATE = ''; if (name === 'SU_HairView') defines.SHEET = '';
+  if (s.cut) defines.CUT = ''; if (s.lock) defines.LOCK = ''; if (name === 'SU_HairPlate') defines.PLATE = ''; if (name === 'SU_HairView') defines.SHEET = ''; if (name === 'SU_Mouth') defines.DEEP = '';
   const m = new THREE.ShaderMaterial({ name, vertexShader: VERT, fragmentShader: FRAG, defines, alphaToCoverage: !!s.cut, ...(s.cut && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }), side: s.double ? THREE.DoubleSide : THREE.FrontSide, vertexColors: true,
     uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null } } });
   m.userData.style = s; return m;
