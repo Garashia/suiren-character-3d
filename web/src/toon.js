@@ -107,7 +107,7 @@ void main() {
   t *= texture2D(map, vUv0);
   #endif
   #ifdef PLATE
-  { float pa = vUv0.x * 360.0 - 180.0; if ((abs(pa) < 74.0 || (pa * uAz < 0.0 && abs(uAz) > 14.0 && abs(uAz) < 100.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0) discard; }       // 前髪は、向きごとの絵の面に任せる
+  { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 130.0, far = pa * uAz < 0.0; if (sv ? (!far && abs(pa) < 74.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }       // 前髪は、向きごとの絵の面に任せる
   #endif
   #ifdef CUT
   float cov = clamp((t.a - 0.5) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0) * clamp(vw + (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.24 * step(vw, 0.995), 0.0, 1.0); if (cov < 0.02) discard;
@@ -140,7 +140,7 @@ void main() { if (vA < 0.02) discard;
 ${LOCK_CUT}
 if (vw < 0.6) discard;
 #ifdef PLATE
- { float pa = vUv0.x * 360.0 - 180.0; if ((abs(pa) < 74.0 || (pa * uAz < 0.0 && abs(uAz) > 14.0 && abs(uAz) < 100.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0) discard; }
+ { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 130.0, far = pa * uAz < 0.0; if (sv ? (!far && abs(pa) < 74.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }
 #endif
 #ifdef CUT
  if (texture2D(map, vUv0).a < 0.5) discard;
@@ -194,8 +194,8 @@ export function toon(name, map, lift) {
 const norm = (az) => ((az + 540) % 360) - 180;
 const pick = (az) => {
   const n = norm(az), a = Math.abs(n), left = n >= 0;
-  if (a < 21) return 8;
-  if (a < 65) return left ? 10 : 9;
+  if (a < 15) return 8;
+  if (a < 57) return left ? 10 : 9;
   if (a < 127) return left ? 13 : 11;
   return 12;
 };

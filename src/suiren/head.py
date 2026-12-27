@@ -5,7 +5,8 @@
 その上に経緯度グリッドを張り、目と口の輪郭へ頂点を調和写像で寄せる。
 """
 import numpy as np
-from scipy.ndimage import gaussian_filter1d, map_coordinates, spline_filter
+from scipy.interpolate import griddata
+from scipy.ndimage import gaussian_filter, gaussian_filter1d, map_coordinates, spline_filter
 from .core import *
 from .params import P as FP
 
@@ -152,6 +153,11 @@ MOUTH_UP, MOUTH_LO = _c + (MOUTH_UP - _c) * [1, FP.mouth_open], _c + (MOUTH_LO -
 MOUTH_ADJ = lambda c: np.asarray(c, float) * [FP.mouth_w, 1] + [0, FP.mouth_z]
 
 
+def _roll(u, slope=False):
+    """目じり側ほど奥へ回す量。平らなままだと、斜めから見たとき目だけが輪郭の外へふくらむ"""
+    c = .013 * FP.eye_roll; u = np.maximum(u, 0); return 2 * c * u if slope else c * u ** 2
+
+
 def eye_ball(x, z):
     """独立した眼球の前面の奥行き y。x は本人の左目を正とした値。
 
@@ -159,7 +165,7 @@ def eye_ball(x, z):
     """
     u, v = np.asarray(x, float) - 37.0 - FP.eye_x, np.asarray(z, float) - 1544.0 - FP.eye_z
     k = np.clip(1 - (u / 31) ** 2 - (v / 27) ** 2, .06, 1)
-    return FP.ball_y + np.tan(np.radians(FP.ball_yaw)) * u + FP.ball_round * (1 - np.sqrt(k))
+    return FP.ball_y + np.tan(np.radians(FP.ball_yaw)) * u + FP.ball_round * (1 - np.sqrt(k)) + _roll(u)
 
 
 def _shape_side(p):
@@ -196,7 +202,12 @@ def soften(P):
     k = np.interp(z, _KZ, _K)
     low = smoothstep(1480, 1464, z); w = low * smoothstep(6, -26, y) + (1 - low) * smoothstep(60, 15, y)
     h = np.interp(z, _HZ, _H); c = h * np.exp(-(np.maximum(47 - a, 0) / 17) ** 2 - (np.maximum(a - 47, 0) / 13) ** 2) * smoothstep(12, -25, y)
-    return np.stack([x * (1 + FP.chin_soft * k * w), y - FP.soft * c, z], -1)
+    e = 7.0 * FP.eye_roll * np.exp(-((z - 1545) / 9.5) ** 2) * smoothstep(48, 62, a) * smoothstep(8, -14, y)               # 目の高さのこめかみは、眉と頬の間でくぼませる
+    return np.stack([x * (1 + FP.chin_soft * k * w), y - FP.soft * c + e, z], -1)
+
+
+# 口まわりを水平に切ったときの、中央の丸みの半径 mm。小さいほど、顔の中央だけがとがって見える
+_, _ARCH = _smooth_table([1400, 1450, 1456, 1464, 1474, 1484, 1500, 1512, 1601], [12, 12, 14, 18, 23, 25, 27, 30, 30])
 
 
 class Skull:
@@ -214,6 +225,7 @@ class Skull:
         self.tab = self.rbf(self.dir(T, P).reshape(-1, 3)).reshape(T.shape)
         self.tab = (self.tab + self.tab[:, ::-1]) / 2
         self.coef = spline_filter(self.tab, order=3, mode="nearest")
+        self.round_table()
         self.fit_table()
 
     @staticmethod
@@ -235,6 +247,21 @@ class Skull:
     def base(self, th, ph):
         return C + self.dir(th, ph) * self.radius(th, ph)[..., None]
 
+    def round_table(self):
+        """顔の中央だけが高くならないよう、正中線の両わきを前へ出す量の表を作る。横顔の線と、正面の輪郭は変わらない。
+        額は頭の幅に合う楕円、口まわりは歯並びの弧（半径 25 mm 前後）を目標にし、差をならして境目に段を残さない"""
+        T, Q = np.meshgrid(np.linspace(0, 100, 401), np.linspace(-62, 85, 589)); B = self.base(T, Q); self.ra, self.rz = np.arange(0, 90.0), np.arange(1420, 1690.0)
+        A, Z = np.meshgrid(self.ra, self.rz); y = griddata(B[..., [0, 2]].reshape(-1, 2), B[..., 1].ravel(), (A, Z)); y = np.where(np.isnan(y), 60.0, y)
+        m = y[:, :1]; d = y - m; w = np.interp(self.rz, _Z, _HW1)[:, None]; b = 20 - m; u = np.clip(A / w, 0, 1)
+        brow = b * (1 - np.sqrt(1 - u ** 2)); arch = A * A / (2 * np.interp(self.rz, _KZ, _ARCH)[:, None])
+        up = smoothstep(1568, 1600, Z) * smoothstep(1668, 1640, Z) * smoothstep(1.0, .80, u); lo = smoothstep(1444, 1458, Z) * smoothstep(1530, 1506, Z) * smoothstep(1.0, .62, u)
+        q = lambda g: np.clip(np.nan_to_num(g), 0, 9)
+        self.rc = spline_filter(gaussian_filter(up * q(d - brow), (9, 5), mode="mirror") + gaussian_filter(lo * q(d - arch), (5, 3), mode="mirror"), order=3, mode="mirror")
+
+    def round_front(self, P):
+        g = map_coordinates(self.rc, [np.clip(P[..., 2], 1420, 1689) - 1420, np.minimum(np.abs(P[..., 0]), 89)], order=3, mode="mirror", prefilter=False)
+        return P[..., 1] - FP.round_front * smoothstep(12, -22, P[..., 1]) * g
+
     def relief(self, P):
         """鼻・眼窩・唇など、前方向 (-Y) への起伏 (mm)"""
         x, z = P[..., 0], P[..., 2]
@@ -250,21 +277,21 @@ class Skull:
         # 眼窩: 目の外側の輪郭がわずかにくぼむ
         sock = -2.6 * np.exp(-((a - 42) / 19) ** 2 - ((z - 1548) / 11) ** 2)
         sock += -1.6 * np.exp(-((a - 17) / 7) ** 2 - ((z - 1546) / 11) ** 2)
-        brow = 1.0 * np.exp(-((a - 34) / 24) ** 2 - ((z - 1571) / 7) ** 2)
+        brow = (np.exp(-((x - 34) / 24) ** 2) + np.exp(-((x + 34) / 24) ** 2)) * np.exp(-((z - 1571) / 7) ** 2)          # 左右の山を足して、眉間に縦の折れ目を作らない
         cheek = 1.8 * FP.cheek * np.exp(-((a - 42) / 13) ** 2 - ((z - 1518) / 12) ** 2)
         # 唇
         x, z = x / FP.mouth_w, z - FP.mouth_z
         a = np.abs(x)
-        lu = 1.15 * np.exp(-(a / 8.2) ** 2.4 - ((z - 1491.4) / 2.3) ** 2)
-        ll = 1.75 * np.exp(-(a / 7.6) ** 2.4 - ((z - 1484.4) / 2.7) ** 2)
+        lu = 1.15 * np.exp(-(a / 9.4) ** 2.4 - ((z - 1491.4) / 2.3) ** 2)
+        ll = 1.6 * np.exp(-(a / 9.0) ** 2.4 - ((z - 1484.4) / 2.7) ** 2)
         phil = -.55 * np.exp(-(a / 2.4) ** 2 - ((z - 1498.5) / 3.6) ** 2)
         dent = -1.0 * np.exp(-(a / 8) ** 2 - ((z - 1477.5) / 2.8) ** 2)
-        corner = -1.3 * np.exp(-((a - 12) / 2.6) ** 2 - ((z - 1486.6) / 3.0) ** 2)
+        corner = -.8 * np.exp(-((a - 12) / 2.6) ** 2 - ((z - 1486.6) / 3.0) ** 2)
         return front * (nose + ala + sock + brow + cheek + lu + ll + phil + dent + corner)
 
     def fit_table(self):
         """目の開口部からの距離に応じて、顔の表面を眼球へ寄せる重みと目標の奥行き"""
-        from scipy.ndimage import distance_transform_edt, gaussian_filter
+        from scipy.ndimage import distance_transform_edt
         self.fx, self.fz = np.arange(0, 90, .5), np.arange(1505, 1595, .5)
         X, Z = np.meshgrid(self.fx, self.fz)
         up, lo = spline(EYE_UP, 120), spline(EYE_LO, 120)
@@ -274,7 +301,7 @@ class Skull:
         d = d * .5
         near = eye_ball(self.fx[ix], self.fz[iz]) - FP.lid
         # 開口部の外では、面の傾きを保ったまま延長する
-        near = near + np.tan(np.radians(FP.ball_yaw)) * .6 * (X - self.fx[ix])
+        near = near + (np.tan(np.radians(FP.ball_yaw)) * .6 + _roll(self.fx[ix] - 37.0 - FP.eye_x, True)) * (X - self.fx[ix])
         w = np.exp(-(np.maximum(d - 1.0, 0) / FP.ball_fit) ** 2)
         self.fit_w, self.fit_y = gaussian_filter(w, 1.2), gaussian_filter(near, 1.6)
 
@@ -287,20 +314,21 @@ class Skull:
     def surf(self, th, ph):
         P = self.base(th, ph)
         P = P.copy()
+        P[..., 1] = self.round_front(P)
         P[..., 1] -= self.relief(P)
         P = soften(P)
         P[..., 1] = self.fit_eye(P)
         return P
 
-    def solve_xz(self, xz, iters=14):
+    def solve_xz(self, xz, iters=36):
         """正面図の (x, z) に写る顔表面の (th, ph) を求める"""
         xz = np.asarray(xz, float)
         q = np.stack([xz[..., 0], np.full(xz.shape[:-1], -70.0), xz[..., 1]], -1)
         for _ in range(iters):
             th, ph = self.ang(q - C)
             P = self.surf(th, ph)
-            q[..., 0] += xz[..., 0] - P[..., 0]
-            q[..., 2] += xz[..., 1] - P[..., 2]
+            q[..., 0] += .6 * (xz[..., 0] - P[..., 0])                # 目じりのように急に奥へ回る所でも、行き過ぎずに収まるようにする
+            q[..., 2] += .6 * (xz[..., 1] - P[..., 2])
             q[..., 1] = P[..., 1]
         return self.ang(q - C)
 

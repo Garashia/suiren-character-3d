@@ -117,7 +117,7 @@ def paint(out_over, out_under, out_all):
 def cards(face, lift, nx=38, nz=24):
     """顔の丸みに沿った、片目ぶんの面 {side: (V, F, ます目の中の uv)}"""
     xs, zs = np.linspace(X0, X1, nx), np.linspace(ZC + HMM / 2, ZC - HMM / 2, nz); X, Z = np.meshgrid(np.minimum(xs, 66.0), zs); P = face.sk.on_face(np.stack([X, Z], -1), lift)
-    j = np.searchsorted(xs, 62.0) if lift > 0 else nx - 1; g = (P[:, j] - P[:, j - 3]) / (xs[j] - xs[j - 3])                       # まつげの先は、こめかみへ回りこませずにまっすぐ延ばす。隠しておく面（lift < 0）は延ばさず、肌の裏に収める
+    j = np.searchsorted(xs, 62.0) if lift > 0 else nx - 1; g = (P[:, j] - P[:, j - 3]) / (xs[j] - xs[j - 3]);  g[:, 1] = np.minimum(g[:, 1], .55)                       # まつげの先は、こめかみへ回りこませずにまっすぐ延ばす。隠しておく面（lift < 0）は延ばさず、肌の裏に収める
     ex = np.maximum(xs[None] - xs[j], 0)[..., None]; P = np.where(ex > 0, P[:, j:j + 1] + g[:, None] * ex, P); P[..., 0] = np.where(ex[..., 0] > 0, P[:, j:j + 1, 0] + ex[..., 0], P[..., 0])
     out = {}
     for s in (-1, 1):

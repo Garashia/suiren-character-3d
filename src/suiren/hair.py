@@ -1,45 +1,50 @@
 """髪。毛束は 1 本ずつ立体で作り、設定画（10-hair-9）の線と色を、その束へ投影する。
 
-1. 正面・斜め 45 度の 3 枚から、髪全体の外形（シェル）を起こす。左右で形が違う（本人の右側が大きくふくらむ）
+1. 正面・斜めの 3 枚から、髪全体の外形（シェル）を起こす。左右で形が違う（本人の右側が大きくふくらむ）
 2. 絵の上でなぞった毛束を、その絵を描いた向きの光線でシェルへ載せる。絵の画素がそのまま束の模様になる
-3. 絵の無い後ろは、つむじから流した束に、同じ色で描いた筋を貼る
+3. 絵の無い横と後ろは、分け目から流した束を並べ、斜めの絵の線と色を写して描く（hair_side.py）
 座標は頭の単位（mm、あご先 1447）。x は本人の左が正、前が -y。
 """
 import numpy as np
-from scipy.ndimage import map_coordinates, spline_filter, gaussian_filter1d, gaussian_filter, binary_opening, binary_erosion, binary_closing, label, distance_transform_edt, maximum_filter
+from scipy.ndimage import map_coordinates, spline_filter, gaussian_filter1d, gaussian_filter, binary_opening, binary_erosion, binary_closing, binary_dilation, binary_propagation, label, distance_transform_edt, maximum_filter
 from .core import *
 from .head import C, Skull
+from .hair_side import paint as paint_sides, strip
 
+# 斜めの 2 枚は「45 度」の図だが、目・鼻・あごの位置から測ると 30 度ほどしか横を向いていない。45 度に置くと、奥の毛束が頬から離れて浮く
 # 絵ごとの、向き（度）・頭の軸の x・あご先の y・1 画素の mm・切り出す範囲・毛束の絵へ置く倍率と場所
 U = .867; K = .473
-VIEWS = dict(F=(0, 611.7, 746, U, (430, 445, 760, 805), 4, (8, 8)), R=(-45, 218.0, 746, U, (50, 445, 370, 805), 4, (1344, 8)), L=(45, 994.0, 746, U, (825, 445, 1145, 805), 4, (2640, 8)),
-             SR=(-90, 395.0, 527, K, (0, -40, 700, 580), 1.2, (8, 1480)), B=(180, 358.0, 527, K, (0, -40, 700, 580), 1.2, (860, 1480)), SL=(90, 319.0, 527, K, (0, -40, 700, 600), 1.2, (1712, 1480)))      # 後ろの 3 枚は全身図の頭部
+VIEWS = dict(F=(0, 611.7, 746, U, (430, 445, 760, 805), 4, (8, 8)), R=(-30, 218.0, 746, U, (50, 445, 370, 805), 4, (1344, 8)), L=(28, 994.0, 746, U, (825, 445, 1145, 805), 4, (2640, 8)),
+             SR=(-90, 395.0, 527, K, (0, -40, 700, 600), 1.7, (8, 1480)), B=(180, 358.0, 527, K, (0, -40, 700, 600), 1.7, (1224, 1480)), SL=(90, 319.0, 527, K, (0, -40, 700, 600), 1.7, (2440, 1480)))      # 後ろの 3 枚は hair_side.py が描く
 DOME = (88, -50)                                            # 髪の面の、上下の範囲（度）
-AW, AH = 4096, 2272                                         # 毛束の絵の大きさ
-STRIP = {"purple": 0, "cream": 1, "teal": 2, "under": 3}; SX0, SW1, SY, SH = 2580, 376, 1490, 720
+AW, AH = 4096, 3328                                         # 毛束の絵の大きさ
+STRIP = {"purple": 0, "cream": 1, "teal": 2, "under": 3}; SX0, SW1, SY, SH = 8, 376, 2592, 720
 
 
 def axes(v):
     a = np.radians(VIEWS[v][0]); return np.array([np.cos(a), np.sin(a), 0]), np.array([np.sin(a), -np.cos(a), 0])        # 画面の右、カメラの方向
 
 
-KNEE = dict(SR=(365, 1, .84), SL=(345, -1, .84))           # 真横の絵は、耳から鼻までが立体の顔より長い。耳より前だけ縮めて合わせる
+# 斜めの絵は、奥の目のあたりが立体の顔より広く描かれている。そのまま置くと奥の毛束が頬から 2 cm 浮く。
+# 毛は約 5 cm より長いと自分の重さで垂れるので、頬の横の束は肌に触れているはず。奥側だけを寄せて、頬に沿わせる: (向き, 寄せ始め, 束の内側のふち, 寄せる量 mm)
+HUG = dict(R=(1, 25, 94, 24), L=(-1, 25, 92, 21))
 
 
-def warp(v, x, inv=False):
-    if v not in KNEE:
-        return x
-    x0, s, k = KNEE[v]; d = (x - x0) * s; return x0 + s * np.where(d > 0, d * (1 / k if inv else k), d)
+def warp(v, x, z, inv=False):
+    if v in HUG:
+        sg, a, b, s = HUG[v]; k = VIEWS[v][3]; d = (x - VIEWS[v][1]) * sg * k; s = s * smoothstep(1655, 1560, z); r = 1 - s / (b - a)
+        e = np.where(d < a, d, np.where(d < b - s, a + (d - a) / r, d + s)) if inv else np.where(d < a, d, np.where(d < b, a + (d - a) * r, d - s)); return VIEWS[v][1] + e * sg / k
+    return x
 
 
 def px2uz(v, p):
-    _, x0, y0, k, *_ = VIEWS[v]; p = np.asarray(p, float); return np.stack([(warp(v, p[..., 0]) - x0) * k, 1447 + (y0 - p[..., 1]) * k], -1)
+    _, x0, y0, k, *_ = VIEWS[v]; p = np.asarray(p, float); z = 1447 + (y0 - p[..., 1]) * k; return np.stack([(warp(v, p[..., 0], z) - x0) * k, z], -1)
 
 
 def view_uv(v, P):
     """3D の点が、その絵のどこに写るか（毛束の絵の UV）"""
     R, _ = axes(v); _, x0, y0, k, box, s, (sx, sy) = VIEWS[v]
-    px = np.clip(warp(v, P @ R / k + x0, True), box[0] + 1, box[2] - 1); py = np.clip(y0 - (P[..., 2] - 1447) / k, box[1] + 1, box[3] - 1)
+    px = np.clip(warp(v, P @ R / k + x0, P[..., 2], True), box[0] + 1, box[2] - 1); py = np.clip(y0 - (P[..., 2] - 1447) / k, box[1] + 1, box[3] - 1)
     return np.stack([(sx + (px - box[0]) * s) / AW, 1 - (sy + (py - box[1]) * s) / AH], -1)
 
 
@@ -72,79 +77,33 @@ L = [
     ([(990, 512), (1030, 516), (1062, 562), (1084, 610), (1094, 648), (1084, 684), (1074, 700)], 24, (.97, .95), 1), ([(1060, 610), (1054, 680), (1035, 727), (1008, 770)], 15, (1.0, .35), 3),
     ([(1044, 640), (1036, 685), (1011, 705)], 9, (1.0, .6), 3), ([(1048, 660), (1040, 700), (1013, 716)], 8, (1.0, .55), 3),
 ]
-SR = [
-    ([(540, 10), (420, 5), (290, 20), (180, 70), (110, 130), (62, 195), (28, 215)], 60, (.99, 1.05), 3), ([(540, 12), (400, 20), (260, 90), (165, 190), (105, 290), (72, 385)], 90, (.98, 1.0), 2), ([(545, 15), (440, 40), (340, 120), (260, 220), (200, 320), (180, 410), (200, 520)], 100, (.98, .92), 2),
-    ([(550, 18), (480, 60), (390, 160), (320, 260), (275, 340), (262, 430), (272, 548)], 90, (.98, .72), 3), ([(440, 200), (395, 285), (374, 370), (395, 460), (425, 552)], 72, (.97, .45), 3),
-    ([(240, 280), (232, 370), (250, 450), (290, 548)], 46, (.97, .70), 2), ([(170, 270), (185, 370), (215, 460), (220, 555)], 46, (.98, .78), 3), ([(90, 280), (110, 390), (155, 450), (142, 500)], 40, (.99, 1.0), 3), ([(130, 300), (160, 400), (195, 470), (190, 522)], 30, (.99, .95), 3),
-    ([(110, 130), (70, 220), (50, 310), (72, 390)], 24, (1.0, 1.05), 4), ([(170, 230), (230, 190), (300, 150), (380, 60)], 30, (1.01, 1.02), 4)]
-B = [
-    ([(320, 5), (300, 90), (310, 200), (340, 310), (362, 425)], 120, (.98, 1.0), 3), ([(312, 5), (250, 50), (205, 150), (200, 270), (250, 390), (300, 480)], 100, (.98, .92), 2), ([(308, 5), (220, 50), (150, 150), (120, 270), (150, 400), (222, 510)], 80, (.99, .95), 2),
-    ([(335, 5), (390, 60), (425, 170), (415, 280), (368, 410)], 90, (.99, 1.0), 2), ([(338, 5), (460, 50), (530, 140), (540, 250), (490, 370), (455, 470), (505, 570)], 100, (.98, .85), 2), ([(342, 5), (500, 45), (590, 150), (615, 270), (590, 370), (560, 440)], 70, (.99, 1.0), 2),
-    ([(300, 370), (290, 470), (245, 555)], 60, (.95, .72), 3), ([(350, 410), (325, 490), (330, 558)], 60, (.95, .70), 2), ([(400, 400), (400, 480), (440, 560)], 60, (.95, .72), 3), ([(450, 390), (455, 480), (470, 562)], 50, (.97, .75), 3), ([(225, 370), (240, 460), (215, 555)], 40, (.97, .80), 3),
-    ([(150, 95), (90, 190), (66, 290), (95, 378)], 26, (1.0, 1.05), 4), ([(110, 320), (112, 420), (150, 480)], 24, (1.0, 1.02), 3), ([(560, 90), (625, 180), (640, 280), (662, 320)], 22, (1.0, 1.06), 4), ([(560, 330), (545, 420), (585, 490)], 26, (1.0, 1.02), 3)]
-SL = [
-    ([(285, 100), (310, 200), (312, 320), (300, 430), (282, 585)], 66, (.99, .35), 3), ([(262, 18), (340, 60), (410, 160), (445, 270), (445, 360), (430, 450)], 80, (.98, .90), 2), ([(262, 15), (380, 30), (480, 110), (535, 220), (545, 330), (500, 430), (515, 550)], 100, (.98, .80), 2),
-    ([(262, 12), (420, 8), (540, 70), (605, 170), (630, 280), (610, 380), (585, 445)], 90, (.99, 1.0), 2), ([(480, 320), (445, 410), (430, 480), (470, 555)], 56, (.97, .72), 3), ([(560, 320), (510, 420), (480, 490), (512, 556)], 46, (.98, .80), 3), ([(610, 340), (575, 430), (537, 490), (556, 522)], 34, (.99, 1.0), 3),
-    ([(545, 60), (622, 140), (662, 230), (655, 330), (640, 375)], 22, (1.0, 1.05), 4), ([(300, 40), (330, 130), (345, 220), (365, 290)], 34, (.97, .9), 2)]
 FLY = {"F": [([(646, 495), (634, 466), (605, 454.6), (560, 463), (505, 492), (470, 538), (451, 580), (449, 605), (458, 618)], 1.0), ([(648, 490), (650, 472), (636, 456), (608, 454), (570, 464), (530, 485)], .8), ([(648, 495), (661, 483), (692, 500), (717, 536), (738, 578), (743, 610)], .9),
              ([(650, 500), (700, 512), (727, 556), (746, 612), (750, 642), (740, 668)], .9), ([(476, 640), (470, 668), (478, 688), (489, 698)], .9), ([(730, 620), (740, 650), (737, 680), (723, 700)], .8)],
        "R": [([(272, 498), (215, 462), (150, 478), (100, 520), (74, 565), (58, 606), (69, 628)], .9), ([(70, 620), (60, 655), (72, 674)], .8)],        "L": [([(996, 498), (1050, 472), (1100, 505), (1135, 560), (1148, 610), (1138, 648)], .9)]}
 
 
-EARCUT = dict(SR=[(322, 306), (344, 303), (348, 330), (356, 392), (360, 414), (336, 402), (312, 374), (296, 344), (296, 320)], SL=[(354, 322), (372, 314), (392, 308), (410, 310), (424, 326), (427, 345), (419, 368), (400, 392), (372, 413), (346, 414), (350, 360)])     # 実際に抜く耳の形（立体の耳に合わせて、絵より少し小さい）
 VID = dict(F=0, R=1, L=2, SR=3, B=4, SL=5)                    # 毛束がどの絵から来たか（6 はどの向きでも見せる束）
-SKIN = dict(                                                # 後ろの 3 枚で、髪ではない所（耳・顔・首・襟）
-    SR=[[(318, 288), (346, 283), (348, 330), (356, 392), (360, 414), (336, 400), (308, 372), (290, 342), (287, 318)], [(330, 412), (360, 414), (364, 445), (372, 490), (395, 525), (429, 558), (429, 600), (290, 600), (290, 542), (340, 536), (327, 480)],
-        [(447, 345), (480, 312), (520, 292), (545, 265), (570, 252), (566, 300), (553, 335), (535, 372), (560, 362), (600, 318), (660, 366), (640, 395), (615, 450), (600, 560), (480, 522), (458, 455), (443, 400)], [(428, 462), (476, 516), (470, 600), (434, 600), (433, 558), (426, 510)]],
-    SL=[[(212, 128), (238, 195), (264, 245), (270, 262), (270, 300), (274, 350), (277, 400), (279, 442), (252, 503), (270, 545), (281, 588), (281, 600), (120, 600), (90, 450), (55, 372), (85, 352), (128, 332), (150, 290), (170, 245)],
-        [(352, 292), (372, 298), (392, 277), (412, 271), (432, 290), (442, 325), (426, 366), (400, 393), (372, 413), (386, 450), (397, 492), (412, 502), (414, 540), (420, 600), (287, 600), (287, 588), (300, 520), (326, 460), (346, 414), (350, 360)], [(414, 540), (500, 562), (500, 600), (414, 600)]],
-    B=[[(395, 488), (420, 490), (432, 530), (458, 572), (235, 572), (240, 552), (252, 545), (385, 545)]])
-
-
-def heads():
-    """全身図の右真横・真後ろ・左真横から頭を切り出し、もう一度だけ拡大する"""
-    from .sheets import head_crop
-    return {v: head_crop(c, r) for v, c, r in (("SR", 2, 0), ("B", 0, 1), ("SL", 2, 1))}
 
 
 _MASK = {}
 
 
 def masks():
-    """絵から髪だけを抜く。返すのは、切り出した絵と、髪の濃さ 0..1"""
+    """絵から髪だけを抜く。返すのは、切り出した絵と、髪の濃さ 0..1。横と後ろの 3 枚は、Hair が描いてから加える"""
     from .sheets import up
-    from PIL import Image, ImageDraw
     if _MASK:
         return _MASK
-    im = up("10-hair-9"); hd = heads()
-    for v, (_, _, _, _, b, s, _) in VIEWS.items():
-        if v in hd:
-            a = np.asarray(hd[v].crop((0, 0, b[2], b[3] - b[1])).resize((int(b[2] * s), int((b[3] - b[1]) * s)), Image.LANCZOS), float) / 255
-        else:
-            a = np.asarray(im.crop(tuple(int(q * s) for q in b)), float) / 255
+    im = up("10-hair-9")
+    for v in "FRL":
+        _, _, _, _, b, s, _ = VIEWS[v]; a = np.asarray(im.crop(tuple(int(q * s) for q in b)), float) / 255
         m = smoothstep(.02, .07, np.abs(a - 1).max(-1)); c = binary_closing(m > .5, iterations=4); l, n = label(~c); size = np.bincount(l.ravel()); size[0] = 0
         ext = np.isin(l, np.unique(np.concatenate([l[0], l[-1], l[:, 0], l[:, -1]]))) & (l > 0); far = distance_transform_edt(~ext); near = np.full(n + 1, 1e9); np.minimum.at(near, l.ravel(), far.ravel()); low = np.zeros(n + 1); np.maximum.at(low, l.ravel(), np.repeat(np.arange(len(l)) / s + b[1], l.shape[1]))      # 外の背景に近い穴は、後れ毛のすき間。奥の穴は、髪の白い光
-        c |= np.isin(l, np.where((size < 40) | ((near > (5 if v in hd else 18)) & (size < 26000) & (low < (632 if v not in hd else 999))))[0]) & (l > 0); m = np.maximum(m, gaussian_filter(c.astype(float), .8) > .5)                    # 線に囲まれた白い光は髪に含める
-        if v in hd:
-            I = Image.new("L", a.shape[1::-1], 255); D = ImageDraw.Draw(I)
-            put_ = lambda D, q, c: D.polygon([(x * s, (y - b[1]) * s) for x, y in q], fill=c)
-            old = SKIN[v][0 if v == "SR" else 1] if v in EARCUT else [(118, 292), (147, 292), (156, 350), (180, 408), (212, 455), (204, 488), (176, 446), (134, 374)]
-            if True:                                       # 絵の耳と立体の耳の差は、近くの髪の色で塗りつぶす
-                e = Image.new("L", I.size, 0); put_(ImageDraw.Draw(e), old, 255); e = binary_erosion(np.asarray(e) < 128, iterations=4, border_value=1)
-                if v != "B":
-                    e[int((420 - b[1]) * s):] = True
-                lum = a.mean(-1); ok = binary_opening(e & (m > .9) & (lum > .55) & (lum < .93) & (a[..., 0] - a[..., 1] < .07), iterations=2); _, (iy, ix) = distance_transform_edt(~ok, return_indices=True); f = np.stack([gaussian_filter(a[iy, ix, c], 5 * s) for c in range(3)], -1); w = gaussian_filter((~e).astype(float), 1.5)[..., None]; a = np.where(e[..., None], a, f) * np.minimum(1, w * 2) + a * (1 - np.minimum(1, w * 2)); m = np.where(e, m, 1.0)
-            for i, q in enumerate(SKIN[v]):
-                ear = v in EARCUT and i == (0 if v == "SR" else 1)
-                if ear and v == "SL":
-                    put_(D, [(346, 414)] + [p_ for p_ in q if p_[1] >= 413], 0)
-                put_(D, EARCUT[v] if ear else q, 0)
-            if v != "SL":
-                D.rectangle((0, (562 - b[1]) * s, 9999, 9999), fill=0)
-            else:
-                D.rectangle((345 * s, (556 - b[1]) * s, 9999, 9999), fill=0)
-            m = m * gaussian_filter(np.asarray(I, float) / 255, .8)
-        _MASK[v] = (a, m)
+        # 線に囲まれた白は、房の間の光なので髪に含め、クリーム色を薄く掛ける
+        lum = gaussian_filter(np.where(m > .9, a[..., 0], 0), 6) / np.maximum(gaussian_filter((m > .9).astype(float), 6), 1e-3); g = binary_dilation(l > 0, iterations=1) & (l > 0); rim = np.bincount(l[g], lum[g], n + 1) / np.maximum(np.bincount(l[g], minlength=n + 1), 1)          # 紫の後れ毛に囲まれた白は、外の背景
+        w = np.isin(l, np.where((size >= 40) & (near > 18) & (size < 26000) & (low < 632) & ~((rim < .70) & (near < 45)))[0]) & (l > 0); out = ext | (np.isin(l, np.where(size >= 40)[0]) & (l > 0) & ~w); far = distance_transform_edt(~out); c |= w | (np.isin(l, np.where(size < 40)[0]) & (l > 0)); a = a * lerp(1, np.array([.985, .955, .93]), gaussian_filter(w.astype(float), 1.5)[..., None])
+        c &= ~((m < .35) & (far < 13)); m = np.maximum(m, gaussian_filter(c.astype(float), .8) > .5)
+        dk = np.abs(np.asarray(im.crop(tuple(int(q * s) for q in b)).convert("RGB"), float) / 255 - 1).max(-1); halo = binary_propagation(out, mask=out | ((dk < .045) & (far < 10))); halo = binary_dilation(halo, iterations=2) & (dk < .38) & ~out; _, (iy, ix) = distance_transform_edt((dk < .38) | out, return_indices=True)          # 線の外側の白いにじみは、線の色の半透明に直す
+        a = np.where(halo[..., None], a[iy, ix], a); m = np.where(halo, np.minimum(m, np.clip(dk / .42, 0, 1)), m); _MASK[v] = (a, m)          # 毛先どうしのすき間に残る背景の白は抜く
     return _MASK
 
 
@@ -153,7 +112,7 @@ class Shell:
     MB = [(25, 1700), (60, 1694), (96, 1676), (125, 1648), (143, 1612), (151, 1575), (152, 1545), (146, 1518), (130, 1494), (110, 1472), (94, 1450), (84, 1428)]   # 後ろ（全身図の側面から）
 
     def __init__(self, sk):
-        self.sk = sk; pts = [(4, y, z) for y, z in self.MF] + [(0, y, z) for y, z in self.MB]; self.ext = {}
+        self.sk = sk; pts = [(4, 12 + (y - 12) * .92, z) for y, z in self.MF] + [(0, y, z) for y, z in self.MB]; self.ext = {}
         for v, (_, m) in list(masks().items())[:3]:
             s = binary_opening(m[::4, ::4] > .5, iterations=6); R_, _ = axes(v); b = VIEWS[v][4]; e = []
             for y in range(4, s.shape[0], 14):
@@ -217,16 +176,19 @@ def blade(P, W, N, thick=.20, across=5, root=.35, peak=.42, power=.72):
 
 class Hair:
     def __init__(self, sk):
-        self.sh = Shell(sk); self.mesh = Mesh("Suiren_Hair"); self.attr = {k: [] for k in ("t", "az", "z0", "len", "view", "cross")}; self.N = []; self.rng = np.random.default_rng(20261228); self.count = 0
+        self.sh = Shell(sk); self.mesh = Mesh("Suiren_Hair"); self.attr = {k: [] for k in ("t", "az", "z0", "len", "view", "cross")}; self.N = []; self.rng = np.random.default_rng(20261228); self.count = 0; self._hang = {}
+        masks().update(paint_sides(self))
 
-    def put(self, P, W, tex, layer=2, view=6, seg=18, thick=.2, tip=0.0, hook=0.0, shade=1.0, root=.35, peak=.42, power=.72):
+    def put(self, P, W, tex, layer=2, view=6, seg=18, thick=.2, tip=0.0, hook=0.0, shade=1.0, root=.35, peak=.42, power=.72, at=None):
         P = resample(P, 60); P = resample(gaussian_filter1d(P, 2.0, axis=0, mode="nearest"), seg); N = self.sh.normal(P); t = np.linspace(0, 1, seg)
         if tip:
             P = P + N * (tip * smoothstep(.6, 1, t) ** 1.4)[:, None]
         if hook:
             P = P + unit(np.cross(unit(np.gradient(P, axis=0)), N)) * (hook * smoothstep(.55, 1, t) ** 1.6)[:, None]
         V, F_, tt, ss, un = blade(P, W, N, thick, root=root, peak=peak, power=power)
-        if tex in VIEWS:
+        if at is not None:                                       # 斜めの絵の束から写し取る
+            b, k, (sx, sy) = VIEWS[tex][4:]; x = (at(tt, ss) - [b[0], b[1]]) * k; uv = np.stack([(sx + x[:, 0]) / AW, 1 - (sy + x[:, 1]) / AH], 1)
+        elif tex in VIEWS:
             uv = view_uv(tex, V)
         else:
             u0 = self.rng.random() * .70 + .02
@@ -241,10 +203,7 @@ class Hair:
 
     def traced(self, v, items, layer_q=.012):
         for i, (pts, W, (q0, q1), layer) in enumerate(items):
-            uz = spline(px2uz(v, pts), 48); q = lerp(q0, q1, np.linspace(0, 1, 48) ** (1.5 if q1 < .7 else 1)) + layer_q * (layer - 2) * 2 + .004 * (i % 3)
-            low = q1 < .7 and pts[-1][1] > (700 if v in "FRL" else 540) and v != "B"; P = self.sh.cast(v, uz, lerp(q0, .8, np.linspace(0, 1, 48)) if low else q, dict(R=83, L=75, F=75, SR=80, SL=74)[v] + 3 * (layer - 2) if low else 0)
-            y = gaussian_filter1d(P, 3, axis=0, mode="nearest"); P = lerp(P, y, .8)
-            R_, _ = axes(v); P = P + R_ * ((uz[:, 0] - P @ R_)[:, None]); P[:, 2] = uz[:, 1]      # ならしても、絵の上の位置は動かさない
+            uz = spline(px2uz(v, pts), 48); P = self.on_hang(v, uz) + axes(v)[1] * (1.3 * (layer - 2) + .3 * (i % 3))
             R_, D = axes(v)
             if np.mean(np.abs(self.sh.normal(P[8:]) @ D)) < .42:                      # 正面の絵で寝ている束は、斜めの絵のほうに任せる
                 continue
@@ -273,28 +232,48 @@ class Hair:
             top = self.sh.at(Skull.dir(a, -8), .78)[0]; d = Skull.dir(a, 0); rad = 57 if near else 64; end = np.array([d[0] * rad * 1.02, 24 + d[1] * rad, z]); mid = (top + end) / 2 - d * 9
             P = spline(np.array([top, mid, lerp(mid, end, .6) - d * 2, end + d * r.uniform(2, 12)]), 40)
             self.put(P, r.uniform(13, 21), s, layer=1, shade=r.uniform(.92, 1), thick=.22, hook=r.uniform(6, 15) * r.choice([-1, 1]), root=.6)
-        for v, items, use in (("B", B, (6, 7, 8, 9, 10)), ("SR", SR, (4, 6, 7, 8)), ("SL", SL, (0, 4, 5, 6))):        # 大きな面は dome に任せ、下端の束だけ立体にする
-            self.traced(v, [items[i] for i in use])
-        self.traced("R", R); self.traced("L", L); self.traced("F", F)
+        for P, W, _, (v, i, t0, t1, s0, s1), lift, sh, root in self.side_locks:                                           # 横と後ろの束（絵の面と同じもの）
+            at = lambda a, b, v=v, i=i, t0=t0, t1=t1, s0=s0, s1=s1, W=W: strip(v, i, lerp(t0, t1, a), lerp(s0, s1, b * .5 + .5) if W > 14 else (s0 + s1) / 2 + b * W / 60, 1.25)
+            self.put(P + self.sh.normal(P) * lift, W, v, layer=2, view=VID["B"], shade=sh, thick=.10 if W > 14 else .2, root=root, peak=.34, power=.82, at=at)
+        self.traced("R", [R[i] for i in (0, 3, 4, 5, 6, 7, 8, 9)]); self.traced("L", [L[i] for i in (0, 1, 2, 5, 7, 8, 9)]); self.traced("F", F)          # 後ろへ流れる束は、横と後ろの束に任せる
         for v, items in FLY.items():
             for pts, d in items:
                 uz = spline(px2uz(v, pts), 26); P = self.sh.cast(v, uz, 1.03); P = gaussian_filter1d(P, 1.5, axis=0, mode="nearest"); self.put(P, 2.2 * d, "purple" if px2uz(v, pts[-1])[0] < 0 else "cream", layer=4, view=VID[v], seg=24, thick=.35, root=.5, peak=.3)
         m = self.mesh; m.N = np.vstack(self.N); m.attr = {k: np.concatenate(v) for k, v in self.attr.items()}
         return dict(Suiren_Hair=m, Suiren_HairPlate=self.plate(), Suiren_HairView=self.sheets(), Suiren_HairCap=self.cap())
 
-    def cast_dome(self, v, uz, lift):
+    def cast_dome(self, v, uz, lift, hits=False):
         """絵の上の点を、その絵のカメラから見た髪の面（dome）の少し手前へ載せる。頬の横の束は、あごの下へ巻き込まず、まっすぐ下ろす"""
-        R_, D = axes(v); c = np.array([C[0], C[1], 0]); base = c + R_ * (uz[:, 0] - c @ R_)[:, None] + np.array([0, 0, 1.0]) * uz[:, 1:]; t = np.linspace(150, -10, 161); X = base[:, None] + D * t[None, :, None]; d = X - C; r = np.linalg.norm(d, axis=-1)
+        R_, D = axes(v); c = np.array([C[0], C[1], 0]); base = c + R_ * (uz[:, 0] - c @ R_)[:, None] + np.array([0, 0, 1.0]) * uz[:, 1:]; t = np.linspace(150, -10, 81); X = base[:, None] + D * t[None, :, None]; d = X - C; r = np.linalg.norm(d, axis=-1)
         A = np.degrees(np.arctan2(d[..., 0], -d[..., 1])); E = np.degrees(np.arctan2(d[..., 2], np.hypot(d[..., 0], d[..., 1]))); rr = self.sh.R(d.reshape(-1, 3), self.dome_q(A, E).ravel()).reshape(r.shape) + lift
         cy = 80 * r / np.maximum(np.hypot(d[..., 0], d[..., 1]), 1e-6); w = smoothstep(116, 96, np.abs(A)) * smoothstep(1535, 1500, X[..., 2]); rr = np.maximum(rr, lerp(0, cy, w)); g = r - rr; hit = g < 0
-        k = np.where(hit.any(1), hit.argmax(1), np.argmin(g, 1)); return base + D * t[k][:, None]
+        i = np.arange(len(g)); k = np.where(hit.any(1), hit.argmax(1), np.argmin(g, 1)); j = np.maximum(k - 1, 0); a, b = g[i, j], g[i, k]; w = np.where(hit.any(1) & (k > 0), np.clip(a / np.maximum(a - b, 1e-6), 0, 1), 1.0); P = base + D * lerp(t[j], t[k], w)[:, None]          # 面を横切る所は、刻みの間を補って求める
+        return (P, g.min(1)) if hits else P
+
+    def hang(self, v):
+        """絵を載せる面。頬骨より上は頭の丸みに沿わせ、下は少し内向きの直線で垂らす。丸みに貼り付けたまま横から見ると、凹凸の分だけ束が左右に波打って見える"""
+        if v not in self._hang:
+            _, _, _, k, b, _, _ = VIEWS[v]; st = 5.0 if v in "FRL" else 10.0; xs, ys = np.arange(b[0], b[2] + .1, st), np.arange(b[1], b[3] + .1, st); X, Y = np.meshgrid(xs, ys); uz = px2uz(v, np.stack([X.ravel(), Y.ravel()], 1)); R_, D = axes(v)
+            f = lambda P: (P @ D).reshape(X.shape); d = f(self.cast_dome(v, uz, 2.5)); d = np.maximum(gaussian_filter(d, 1.2, mode="nearest"), d); z = uz[:, 1].reshape(X.shape); j = int(np.argmin(np.abs(z[:, 0] - 1550))); line = gaussian_filter1d(d[j], 2.5, mode="nearest") - dict(SR=.34, SL=.34, B=.52).get(v, .24) * (1550 - z)
+            d = lerp(d, line, smoothstep(1562, 1538, z))
+            if v in HUG:                                          # 奥の束は、頬の真横（耳の前）に垂れている。手前に置くと、少し正面を向いただけで頬と目にかぶる
+                S = self.sh.cast(v, uz, 0.0); r = S - C; skin = np.where(np.linalg.norm(r, axis=1) - self.sh.R(r, 0.0) < 1.5, S @ D - 1.0, -99).reshape(X.shape)          # 肌より奥へは入れない
+                d = lerp(d, np.maximum(-14 - .10 * (1550 - z), gaussian_filter(skin, .7)), smoothstep(48, 63, HUG[v][0] * uz[:, 0].reshape(X.shape)) * smoothstep(1596, 1556, z))
+            self._hang[v] = (xs, ys, uz, gaussian_filter(d, .8, mode="nearest"))
+        return self._hang[v]
+
+    def on_hang(self, v, uz):
+        """絵の上の点（頭の座標）を、その面へ載せる"""
+        xs, ys, _, d = self.hang(v); R_, D = axes(v); _, x0, y0, k, *_ = VIEWS[v]; x, y = warp(v, uz[:, 0] / k + x0, uz[:, 1], True), y0 - (uz[:, 1] - 1447) / k; q = map_coordinates(d, [(y - ys[0]) / (ys[1] - ys[0]), (x - xs[0]) / (xs[1] - xs[0])], order=1, mode="nearest")
+        return R_ * uz[:, :1] + D * q[:, None] + np.array([0, 0, 1.0]) * uz[:, 1:]
 
     def sheets(self):
         """6 方向の絵の髪を、それぞれ 1 枚の面にして外形へ載せたもの。後れ毛や毛先は絵のまま残る。その絵の向きから見たときだけ出す"""
         out = Mesh("Suiren_HairView"); view, cross = [], []; self.uvs = []
         for v, (_, m) in masks().items():
             _, x0, y0, k, b, s, _ = VIEWS[v]; hi = v in "FRL"; st = 5.0 if hi else 10.0; xs, ys = np.arange(b[0], b[2] + .1, st), np.arange(b[1], b[3] + .1, st); X, Y = np.meshgrid(xs, ys); nr, nc = X.shape
-            uz = px2uz(v, np.stack([X.ravel(), Y.ravel()], 1)); R_, D = axes(v); P = self.cast_dome(v, uz, 2.5 if hi else 3.0); dep = (P @ D).reshape(nr, nc); dep = np.maximum(gaussian_filter(dep, 1.2, mode="nearest"), dep).ravel(); P = P + D * (dep - P @ D)[:, None]
+            uz = px2uz(v, np.stack([X.ravel(), Y.ravel()], 1)); R_, D = axes(v)
+            P = self.on_hang(v, uz)
             f = maximum_filter(m, int(3 * s)) > .12; use = np.zeros((nr - 1, nc - 1), bool)
             for j in range(nr - 1):
                 for i in range(nc - 1):
@@ -314,16 +293,17 @@ class Hair:
     @staticmethod
     def dome_q(A, E):
         """耳より下は、首へ向かってすぼめる"""
-        return lerp(np.where(np.abs(A) < 60, lerp(.97, .97 - .67 * smoothstep(60, 42, np.abs(A)), smoothstep(26, 0, E)), .97), np.where(np.abs(A) < 105, .40, .60), smoothstep(np.where(np.abs(A) < 105, -12, -22), np.where(np.abs(A) < 105, -32, -46), E))
+        return lerp(np.where(np.abs(A) < 60, lerp(.97, .97 - .67 * smoothstep(60, 42, np.abs(A)), smoothstep(26, 0, E)), .97), np.where(np.abs(A) < 105, .40, .60), np.where(np.abs(A) < 105, smoothstep(-12, -32, E), np.clip((-10 - E) / 38, 0, 1)))
 
     def bake(self, out, w=3072, h=1280):
         A, E = np.meshgrid((np.arange(w) + .5) / w * 360 - 180, DOME[0] + (np.arange(h) + .5) / h * (DOME[1] - DOME[0])); s = 4; P = self.sh.at(Skull.dir(A[::s, ::s], E[::s, ::s]).reshape(-1, 3), self.dome_q(A[::s, ::s], E[::s, ::s]).ravel())
         import cv2
         big = lambda q: cv2.resize(q.reshape(h // s, w // s).astype(np.float32), (w, h), interpolation=cv2.INTER_CUBIC); acc, al, tot = np.zeros((h, w, 3)), np.zeros((h, w)), np.zeros((h, w)) + 1e-6; src = filled()
-        for v, c0, c1 in (("F", -27, 27), ("R", -76, -27), ("L", 27, 76), ("SR", -138, -76), ("SL", 76, 138), ("B", 138, 222)):
-            R_, _ = axes(v); _, x0, y0, k, box, sc, _ = VIEWS[v]; a, m = src[v]; x, y = big((warp(v, P @ R_ / k + x0, True) - box[0]) * sc), big((y0 - (P[:, 2] - 1447) / k - box[1]) * sc)
+        for v, c0, c1 in (("F", -15, 15), ("R", -68, -15), ("L", 15, 68), ("SR", -138, -68), ("SL", 68, 138), ("B", 138, 222)):
+            R_, _ = axes(v); _, x0, y0, k, box, sc, _ = VIEWS[v]; a, m = src[v]; x, y = big((warp(v, P @ R_ / k + x0, P[..., 2], True) - box[0]) * sc), big((y0 - (P[:, 2] - 1447) / k - box[1]) * sc)
             aa = np.where(A < -138, A + 360, A) if v == "B" else A; fd = 5; ww = smoothstep(c0 - fd, c0 + fd, aa) * smoothstep(c1 + fd, c1 - fd, aa)
             im = cv2.remap(np.dstack([a, m]).astype(np.float32), x, y, cv2.INTER_AREA if v in "FRL" else cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE); acc += im[..., :3] * ww[..., None]; al += im[..., 3] * ww; tot += ww
+        tri = np.abs((A / 13 + .35 * np.sin(A / 17)) % 1 - .5) * 2; al = al * smoothstep(-.8, .8, E - (DOME[1] + 1.5 + 15 * tri ** 1.3))          # 面の下端は、まっすぐ切れないよう毛先の形に
         from PIL import Image
         Image.fromarray((np.clip(np.dstack([acc / tot[..., None], al / tot]), 0, 1) * 255 + .5).astype(np.uint8), "RGBA").save(out)
 
@@ -341,11 +321,11 @@ class Hair:
 _FILL = {}
 
 
-def filled():
+def filled(only=None):
     """髪の外へ、近くの髪の色を伸ばした絵。頭の外形にかかる線も消す（別の向きから見たときに、縁の線が汚れになるため）"""
-    if _FILL:
-        return _FILL
     for v, (a, m) in masks().items():
+        if v in _FILL or (only and v not in only):
+            continue
         hi = v in "FRL"; n = 5 if hi else 2; lum = a.mean(-1); _, _, _, _, box, s, _ = VIEWS[v]; core = binary_erosion(m > .5, iterations=n) & (lum > .5) & (lum < .955) & (a[..., 0] - a[..., 1] < .075)       # 線・毛先の赤・白い光は伸ばさない
         keep = m > .35 if hi else binary_erosion(m > .5, iterations=2); mm = m
         if v != "F":

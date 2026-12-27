@@ -24,7 +24,7 @@
  "mouth_line": 0.8,
  "blush": 0.8,
  "eye_tint": 0.55,
- "fringe": 0.6,
+ "fringe": 0.35,
  "skin2": "#efd6d0",
  "skin_shade": "#c9a8a4",
  "line_skin": 0.6,
@@ -32,5 +32,6 @@
  "eye_top": 1.1,
  "nose_under": 0.6,
  "soft": 1.0,
- "chin_soft": 0.8
+ "chin_soft": 0.8,
+ "eye_roll": 0.9
 }
