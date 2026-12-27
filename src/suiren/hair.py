@@ -137,7 +137,8 @@ class Shell:
 
     def R(self, d, q=1.0):
         th, ph = Skull.ang(d); s = map_coordinates(self.coef, [(ph + 90) * 2, th + 180], order=3, mode="nearest", prefilter=False)
-        h = self.sk.radius(th, ph) + 3.0; return h + (np.maximum(s, h + 3) - h) * q
+        h = self.sk.radius(th, ph) + 3.0
+        nape = 1 - .60 * smoothstep(2, -44, ph) * smoothstep(88, 122, np.abs(th)); return h + (np.maximum(s, h + 3) - h) * q * nape          # 襟足は、後頭部の丸みの下で首へ沿わせる
 
     def at(self, d, q=1.0):
         d = unit(np.atleast_2d(d)); return C + d * np.asarray(self.R(d, q))[..., None]
@@ -254,7 +255,12 @@ class Hair:
         """絵を載せる面。頬骨より上は頭の丸みに沿わせ、下は少し内向きの直線で垂らす。丸みに貼り付けたまま横から見ると、凹凸の分だけ束が左右に波打って見える"""
         if v not in self._hang:
             _, _, _, k, b, _, _ = VIEWS[v]; st = 5.0 if v in "FRL" else 10.0; xs, ys = np.arange(b[0], b[2] + .1, st), np.arange(b[1], b[3] + .1, st); X, Y = np.meshgrid(xs, ys); uz = px2uz(v, np.stack([X.ravel(), Y.ravel()], 1)); R_, D = axes(v)
-            f = lambda P: (P @ D).reshape(X.shape); d = f(self.cast_dome(v, uz, 2.5)); d = np.maximum(gaussian_filter(d, 1.2, mode="nearest"), d); z = uz[:, 1].reshape(X.shape); j = int(np.argmin(np.abs(z[:, 0] - 1550))); line = gaussian_filter1d(d[j], 2.5, mode="nearest") - dict(SR=.34, SL=.34, B=.52).get(v, .24) * (1550 - z)
+            f = lambda P: (P @ D).reshape(X.shape); d = f(self.cast_dome(v, uz, 2.5)); d = np.maximum(gaussian_filter(d, 1.2, mode="nearest"), d); z = uz[:, 1].reshape(X.shape); j = int(np.argmin(np.abs(z[:, 0] - 1550))); sl = np.full(X.shape, dict(SR=.34, SL=.34, B=.52).get(v, .24)); back = (uz[:, :1] * R_)[:, 1].reshape(X.shape)
+            if v in ("SR", "SL"):                                 # 真横の絵の後ろ側は、下へ行くほど首の後ろへ回り込む。外に置くと、少し回しただけで襟足が後ろへ張り出す
+                q = np.clip(1582 - z, 0, None); turn = 1.05 * smoothstep(48, 104, back) * np.where(q < 50, q * q / 100, q - 25)          # 後頭部の丸みから、角を立てずに曲げる
+            else:
+                turn = 0
+            line = gaussian_filter1d(d[j], 2.5, mode="nearest") - sl * (1550 - z) - turn; line = np.where(back > 48, np.maximum(line, 4.0), line) if v in ("SR", "SL") else line
             d = lerp(d, line, smoothstep(1562, 1538, z))
             if v in HUG:                                          # 奥の束は、頬の真横（耳の前）に垂れている。手前に置くと、少し正面を向いただけで頬と目にかぶる
                 S = self.sh.cast(v, uz, 0.0); r = S - C; skin = np.where(np.linalg.norm(r, axis=1) - self.sh.R(r, 0.0) < 1.5, S @ D - 1.0, -99).reshape(X.shape)          # 肌より奥へは入れない
