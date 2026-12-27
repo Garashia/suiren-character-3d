@@ -2,6 +2,12 @@
 
 [あかね 3D](https://github.com/Garashia/akane-character-3d) の生成アルゴリズムを引き継いだ、別キャラクターの制作実験。Garashia の同一アカウント内に独立して作成したリポジトリであり、GitHub の Fork ネットワークには属しません。
 
+## 公開ページ
+
+- [睡蓮 3Dモデルビューア](https://garashia.github.io/suiren-character-3d/)
+- [銀髪の男装王子｜3Dモデル参照資料（PNG原本13枚）](https://garashia.github.io/suiren-character-3d/references/silver-prince/)
+- [銀髪の男装王子｜画像マニフェスト（JSON）](https://garashia.github.io/suiren-character-3d/references/silver-prince/manifest.json)
+
 ## デザイン
 - 藍色の長髪と非対称の分け目、青緑の瞳
 - 目尻、顎、鼻、口、肌の形と色を再設定
