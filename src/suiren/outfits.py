@@ -292,15 +292,16 @@ def waistcoat(o):
 
 
 def to_neck(G, t):
-    """身ごろの上端を、立ち襟の内側までなめらかにつなぐ（おじぎをしても、襟ぐりの奥がのぞかない）"""
-    R = np.stack([np.sin(t) * 45, 22 - np.cos(t) * 42, 0 * t + 1501], 1); q = np.linspace(1, 0, 8)[:-1, None, None]
-    N = lerp(G[0][None], R[None], q); N[..., 2] = lerp(G[0][None, :, 2], 1501, q[..., 0] ** 2); return np.concatenate([N, G])
+    """身ごろの上端を、立ち襟の内側まで S 字の斜面でつなぐ（おじぎをしても、襟ぐりの奥がのぞかない）"""
+    R = np.stack([np.sin(t) * 45, 22 - np.cos(t) * 42, 0 * t + 1507], 1); q = np.linspace(1, 0, 15)[:-1, None, None]; h = 1507 - G[0, :, 2:]
+    D = (G[0] - G[2]) / np.maximum(G[0] - G[2], 1e-6)[:, 2:] * h; n = np.linalg.norm(D[:, :2], axis=1, keepdims=True); D *= np.minimum(1, 1.6 * np.linalg.norm((R - G[0])[:, :2], axis=1, keepdims=True) / np.maximum(n, 1e-6))          # 始まりは身ごろの傾き、終わりは首に沿う向き
+    N = G[0] * (2 * q ** 3 - 3 * q ** 2 + 1) + D * (q ** 3 - 2 * q ** 2 + q) + R * (3 * q ** 2 - 2 * q ** 3); N[..., 2] = lerp(G[0][None, :, 2], 1507, q[..., 0]); return np.concatenate([N, G])
 
 
 def gown(o):
     """夜会のロングドレス。首もとから手首まで覆い、腰から床まで流れる"""
     T = torso([(1000, -7), (1390, -7), (1440, 1.5), (1506, 1.5)], [(1150, 0, 100, -92, 66, 2.3), (1100, 0, 118, -94, 78, 2.25), (1040, 0, 142, -104, 98, 2.2), (980, 0, 158, -114, 116, 2.15), (880, 0, 180, -134, 142, 2.1), (700, 0, 214, -172, 186, 2.05), (450, 0, 262, -224, 246, 2.0), (200, 0, 312, -272, 312, 2.0), (30, 0, 350, -304, 368, 2.0)], slim=True); F = fuse([T] + ARMF(-4.5, -4.5), 24)
-    z = np.concatenate([np.linspace(1494, 1100, 40), np.linspace(1085, 26, 46)]); t = np.linspace(-PI, PI, 145); G = shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F); k = smoothstep(1060, 260, z)[:, None]; r = 1 + k * (.050 * np.cos(t * 11 + .5) + .028 * np.cos(t * 17 + 1.7))[None]; G[..., :2] *= r[..., None]
+    z = np.concatenate([np.linspace(1466, 1100, 40), np.linspace(1085, 26, 46)]); t = np.linspace(-PI, PI, 145); G = shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F); k = smoothstep(1060, 260, z)[:, None]; r = 1 + k * (.050 * np.cos(t * 11 + .5) + .028 * np.cos(t * 17 + 1.7))[None]; G[..., :2] *= r[..., None]
     G = to_neck(G, t)
     def pg(c):
         zz, x = c.P[..., 2], c.P[..., 0]; th = c.u * 2 * PI - PI; k = smoothstep(1075, 300, zz); f = np.cos(th * 11 + .5) * .050 + np.cos(th * 17 + 1.7) * .028; g = np.gradient(f, axis=1); g = g / (np.abs(g).max() + 1e-9); c.shade(np.clip(-g, 0, 1) * k, .34); c.s *= 1 + .06 * np.clip(g, 0, 1) * k; c.g += .30 * np.clip(f / .07, 0, 1) ** 2 * k
@@ -314,7 +315,7 @@ def gown(o):
     def ps(c):
         folds_sleeve(698, .8)(c); lace(c, np.ones_like(c.s))
     sleeves(o, F, [(240, -4.5), (640, -4.5), (690, 2.0)], [(240, -4.5), (640, -4.5), (690, 2.0)], "main", 698, ps)
-    a = np.linspace(-PI, PI, 61); rows = [(1476, 74, 62, 18), (1486, 57, 52, 20), (1500, 47, 44, 22), (1516, 43, 41, 23), (1530, 42.5, 40.5, 23)]; C = np.array([np.stack([np.sin(a) * w, c - np.cos(a) * d, z + 7 * (1 - np.cos(a)) * (z > 1505) * .5 + (1.6 * np.cos(a * 24) if z == 1530 else 0)], 1) for z, w, d, c in rows]); o.sheet(C, "main", "collar", lambda c: (lace(c, np.ones_like(c.s), pitch=21), c.shade(smoothstep(.1, 0, c.v), .2)), True, None, lip="t", out=((C - np.array([0, 21, 1500.0])) * [1, 1, .1]).reshape(-1, 3))
+    a = np.linspace(-PI, PI, 61); rows = [(1476, 74, 52, 10), (1486, 57, 46, 17), (1500, 47, 43, 21.5), (1516, 43, 41, 23), (1530, 42.5, 40.5, 23)]; C = np.array([np.stack([np.sin(a) * w, c - np.cos(a) * d, z + 7 * (1 - np.cos(a)) * (z > 1505) * .5 + (1.6 * np.cos(a * 24) if z == 1530 else 0)], 1) for z, w, d, c in rows]); o.sheet(C, "main", "collar", lambda c: (lace(c, np.ones_like(c.s), pitch=21), c.shade(smoothstep(.1, 0, c.v), .2)), True, None, lip="t", out=((C - np.array([0, 21, 1500.0])) * [1, 1, .1]).reshape(-1, 3))
     # 腰の帯と飾り
     z = np.linspace(1186, 1132, 9); t = np.linspace(-PI, PI, 73); G = T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]); G += unit((G - [0, -12, 0]) * [1, 1, 0]) * (2.6 + 2.2 * np.sin(np.linspace(0, PI, 9)))[:, None, None]; b = lambda P: T(P) - 4.6
     o.sheet(G, "satin", "body", lambda c: [c.fold([(0, v), (.25, v + .04), (.5, v), (.75, v + .04), (1, v)], 9, .26, taper=.1) for v in (.18, .42, .68)] and None, True, None, lip="tb"); c = press(np.array(0.0), np.array(1158.0), b, 1.0); o.button(c, (0, -1, 0), 15, "metal", "body", 5); o.button(c + [0, -4, 0], (0, -1, 0), 9, "accent", "body", 6)
@@ -383,7 +384,7 @@ def swim(o):
     """首まである袖なしの水着と、ひざ丈の腰布"""
     S = fuse([torso(NAPE(-8.5))] + [Arm(s, ARMW, ARMD) for s in (1, -1)], 26); bare_arms(o, S); bare_legs(o); F = lambda P: S(P) - 2.2
     T = torso(NAPE(-10)); t = np.linspace(-PI, PI, 97); z = np.linspace(1462, 1262, 34); G = T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]); o.sheet(G, "skin", "body", None, True, None, scale=.25, line=0)          # 袖ぐりからのぞく、脇の肌
-    T = torso(NAPE(-6.3)); t = np.linspace(-PI, PI, 113); z = np.linspace(1497, 992, 76); G = to_neck(shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F), t)
+    T = torso(NAPE(-6.3)); t = np.linspace(-PI, PI, 113); z = np.linspace(1466, 992, 76); G = to_neck(shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F), t)
     ah = lambda P: np.where(P[:, 2] > 1270, np.hypot((np.abs(P[:, 0]) - 178), (P[:, 2] - 1404) / 1.40) - 66, 50.0)          # 袖ぐり
     def side(c):                                                    # 脇の切り替え。わきの下から裾へ下りる線
         x, y, zz = np.moveaxis(c.P, -1, 0); return np.arctan2(np.abs(x) / 1.25, -(y - 4)) - np.interp(zz, [760, 930, 1060, 1180, 1290, 1345], [1.30, 1.22, 1.12, 1.02, 1.12, 1.42])
@@ -395,7 +396,7 @@ def swim(o):
         c.line([(0, .0), (0, 1)], 1, .2)
         for a in (1, -1): c.fold([(.5 + a * .33, .60), (.5 + a * .38, .625), (.5 + a * .43, .64)], 22, .08, -a)          # 腹の前には影を描かない（腹筋に見える）
     o.sheet(G, "main", "body", body, True, None, out=((G - np.array([0, 6, 0])) * [1, 1, 0]).reshape(-1, 3), hole=ah, thick=4.0, line=smoothstep(2, 14, ah(G.reshape(-1, 3))))
-    a = PI + np.linspace(-PI, PI, 61); rows = [(1478, 74, 60, 22), (1488, 57, 50, 22), (1500, 47.5, 44.5, 22), (1512, 44.5, 42, 23), (1522, 43.5, 41, 23)]; C = np.array([np.stack([np.sin(a) * w, c - np.cos(a) * d, z - 5 * (1 + np.cos(a)) * (z > 1505) + 0 * a], 1) for z, w, d, c in rows])          # 立ち襟
+    a = PI + np.linspace(-PI, PI, 61); rows = [(1478, 74, 52, 10), (1488, 57, 46, 17), (1500, 47.5, 43.5, 21.5), (1512, 44.5, 42, 23), (1522, 43.5, 41, 23)]; C = np.array([np.stack([np.sin(a) * w, c - np.cos(a) * d, z - 5 * (1 + np.cos(a)) * (z > 1505) + 0 * a], 1) for z, w, d, c in rows])          # 立ち襟
     o.sheet(C, "main", "collar", lambda c: (c.shade(np.exp(-((c.v - .16) / .02) ** 2), .22), c.__setattr__("p", np.maximum(c.p, (c.v < .15) * 1.0))), True, None, lip="t", out=((C - np.array([0, 22, 1500.0])) * [1, 1, .1]).reshape(-1, 3), deep=7)
     c = np.array([0, 23 - 43.5, 1506.0]); o.cord(np.array([c + [0, -1.5, 2], c + [0, -3.5, -8], c + [0, -4.0, -20]]), [1.6, 2.2, 1.8], "metal", "collar", 6)          # ファスナーの引き手
     def leg_paint(c):
