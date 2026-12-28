@@ -19,6 +19,7 @@ export const STYLE = {
   SU_Cloth: { shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
   SU_ClothB: { shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
   SU_Coat: { shade: [.70, .68, .78], thr: -.05, soft: .22, line: 1.0, lineC: '#15131b', rim: .10 },
+  SU_Fit: { shade: [1, 1, 1], thr: -.12, soft: .20, line: .9, lineC: '#1f1b24', pal: true },
   SU_Lining: { shade: [.78, .74, .78], thr: 0, soft: .25, line: .8, lineC: '#3a3138', double: true },
   SU_Pants: { shade: [.72, .70, .80], thr: -.05, soft: .25, line: 1.0, lineC: '#121017', rim: .08 },
   SU_Boot: { shade: [.70, .68, .78], thr: 0, soft: .2, line: 1.0, lineC: '#0e0c13', rim: .14, spec: .30, specP: 24 },
@@ -89,6 +90,9 @@ float dep(vec3 p) { return (dot(p - cameraPosition, uFwd) - uMid) / 0.5 + 0.5; }
 // 髪の奥行きの絵を引き、肌より手前に髪があるか（1 mm〜9 cm）を見る。o は画面上のずれ (m)
 float cover(vec2 o, float d) { float h = texture2D(uHairD, gl_FragCoord.xy * uRes + o * uUv).r, g = (d - h) * 0.5; return step(0.001, g) * step(g, 0.09); }
 #endif
+#ifdef PAL
+uniform vec3 uKey; uniform vec3 uPal[10], uPat[10], uPsh[10]; uniform vec2 uPlk[10];      // 私服の色見本: 布の色、柄の色、影の色、（光沢、縁の明るさ）
+#endif
 void main() {
   vec3 N = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), V = normalize(cameraPosition - vP);
   #ifdef DEEP
@@ -101,11 +105,19 @@ void main() {
   #ifdef CUT
   float cov = clamp((t.a - 0.5) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0); if (cov < 0.02) discard;
   #endif
-  vec3 c = t.rgb * vC;
+  #ifdef PAL
+  int id = int(vC.r * 16.0); vec3 c = mix(uPal[id], uPat[id], t.g) * min(t.r / 0.8, 1.2) * vC.g / 0.8, sh = uPsh[id]; vec2 lk = uPlk[id];
+  #else
+  vec3 c = t.rgb * vC, sh = uShade;
+  #endif
   #ifdef HAIR
   if (uPass > 0.5) { if (cov < 0.5) discard; gl_FragColor = vec4(vec3(clamp(dep(vP), 0.0, 0.99)), 1.0); return; }
   #endif
+  #ifdef PAL
+  float nl = dot(N, uKey);                                         // 私服は、頭と同じ「見る人の左上へ寄せた光」で塗る。後ろへ回っても全体が影にならない
+  #else
   float nl = dot(N, uLight);
+  #endif
   #ifdef HAS_LIFT
   vec3 sm = texture2D(uLift, vUv0).rgb; nl += sm.r * 0.62 * (1.0 - uVol);                       // 柔らかい頬のマップ（R 影をおさえる / G まるみ / B 影の境目の赤み）
   #endif
@@ -124,7 +136,7 @@ void main() {
   #else
   float lit = smoothstep(uThr - uSoft, uThr + uSoft, nl);
   #endif
-  c *= mix(uShade, vec3(1.0), lit);
+  c *= mix(sh, vec3(1.0), lit);
   #ifdef HAS_LIFT
   { float f = max(dot(N, V), 0.0), edge = 1.0 - smoothstep(0.10, 0.80, f), top = smoothstep(0.55, 1.0, f);
     c *= mix(vec3(1.0), vec3(1.0, 0.925, 0.915), sm.g * edge * 0.85); c += (1.0 - c) * sm.g * top * uCheek;
@@ -139,6 +151,9 @@ void main() {
   #endif
   vec3 H = normalize(uLight + V);
   c += uSpec * smoothstep(0.35, 0.75, pow(max(dot(N, H), 0.0), uSpecP)) * (0.35 + 0.65 * c);
+  #ifdef PAL
+  c += lk.x * (t.b * (0.25 + 0.75 * lit) + 0.45 * smoothstep(0.35, 0.8, pow(max(dot(N, H), 0.0), 22.0))) * (0.22 + 0.55 * c); c += lk.y * smoothstep(0.55, 0.95, 1.0 - abs(dot(N, V))) * vec3(0.75, 0.72, 0.9);
+  #endif
   c += uRim * smoothstep(0.55, 0.95, 1.0 - abs(dot(N, V))) * vec3(0.75, 0.72, 0.9);
   c *= mix(uAmb, uSun, lit);
   #ifdef CUT
@@ -195,9 +210,9 @@ export function toon(name, map, lift) {
   const s = { ...D, ...(STYLE[name] || {}) }, defines = {};
   if (map) { map.colorSpace = THREE.NoColorSpace; map.anisotropy = 8; map.needsUpdate = true; defines.HAS_MAP = ''; }
   if (lift) { lift.colorSpace = THREE.NoColorSpace; lift.needsUpdate = true; defines.HAS_LIFT = ''; }
-  if (s.vol) { defines.VOLUME = ''; defines[s.vol] = ''; } if (s.cut) defines.CUT = ''; if (s.bias) defines.BIAS = ''; if (name === 'SU_Mouth') defines.DEEP = '';
+  if (s.vol) { defines.VOLUME = ''; defines[s.vol] = ''; } if (s.cut) defines.CUT = ''; if (s.bias) defines.BIAS = ''; if (s.pal) defines.PAL = ''; if (name === 'SU_Mouth') defines.DEEP = '';
   const m = new THREE.ShaderMaterial({ name, vertexShader: VERT, fragmentShader: FRAG, defines, alphaToCoverage: !!s.cut, ...(s.cut && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }), side: s.double ? THREE.DoubleSide : THREE.FrontSide, vertexColors: true,
-    uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null } } });
+    uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null }, ...(s.pal && Object.fromEntries(['uPal', 'uPat', 'uPsh', 'uPlk'].map((k) => [k, { value: [] }]))) } });
   m.userData.style = s; return m;
 }
 export function outline(name, map) {

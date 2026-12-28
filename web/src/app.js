@@ -5,6 +5,7 @@ import { loadModel } from './model.js';
 import { light } from './toon.js';
 import { Rig, cheat, glance, contour } from './rig.js';
 import { Volume } from './volume.js';
+import { Wardrobe, FITS, chip } from './fits.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
 const FACE = { Neutral: {}, Smile: { Smile: 1.7, HalfLid: .3, BrowUp: .35 }, Joy: { Joy: 1, Laugh: .8, BrowUp: .5 }, Calm: { HalfLid: 1.15, Smile: .5 }, Wink: { Wink_L: 1, Smile: 1.6, BrowUp: .3 }, Angry: { BrowAngry: 1.8, EyeAngry: 1.1, Frown: 1.5 }, Sad: { BrowSad: 1.9, EyeSad: 1.2, Frown: 1.4 }, Surprise: { Wide: 1, BrowUp: 1.3, O: .8 }, Vacant: { Vacant: 1, BrowSad: .7 }, Talk: {} };
@@ -12,8 +13,12 @@ const VIEW = { full: [[0, .93, 0], 5.15, 0, 2], bust: [[0, 1.42, 0], 2.05, 0, 0]
 const still = matchMedia('(prefers-reduced-motion: reduce)').matches, small = Math.min(innerWidth, innerHeight) < 700 || matchMedia('(pointer: coarse)').matches;
 const S = { face: 'Neutral', sway: !still, look: true, turn: 0, eye: 0, spin: false, wind: false, gaze: [0, 0], aim: [0, 0] };
 const stage = $('#stage'), status = $('#status');
-const fail = (m) => { status.textContent = m; document.body.classList.add('nogl'); $$('[data-pose],[data-face],[data-toggle]').forEach((b) => { b.disabled = true; }); $$('[data-view]').forEach((b) => { b.disabled = !b.dataset.img; b.onclick = () => { $('#poster').src = b.dataset.img; press('[data-view]', b); }; }); };
+const fail = (m) => { status.textContent = m; document.body.classList.add('nogl'); $$('[data-pose],[data-face],[data-toggle],[data-fit],[data-color]').forEach((b) => { b.disabled = true; }); $$('[data-view]').forEach((b) => { b.disabled = !b.dataset.img; b.onclick = () => { $('#poster').src = b.dataset.img; press('[data-view]', b); }; }); };
 const press = (sel, b) => $$(sel).forEach((q) => q.setAttribute('aria-pressed', q === b));
+
+// 服装と色のボタン
+const box = (el, items) => el.replaceChildren(...items.map(([k, v, text, chips]) => { const b = document.createElement('button'); b.dataset[k] = v; b.setAttribute('aria-pressed', false); if (chips) { const i = document.createElement('i'); i.style.setProperty('--a', chips[0]); i.style.setProperty('--b', chips[1]); b.append(i); } b.append(text); return b; }));
+box($('#fits'), Object.entries(FITS).map(([k, f]) => ['fit', k, f.label])); $('[data-fit=uniform]').setAttribute('aria-pressed', true);
 
 async function start() {
   let renderer; try { renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' }); } catch (e) { return fail('この端末では 3D を表示できないため、画像を表示しています'); }
@@ -32,6 +37,14 @@ async function start() {
   $$('[data-face]').forEach((b) => { b.onclick = () => { S.face = b.dataset.face; press('[data-face]', b); }; });
   $$('[data-toggle]').forEach((b) => { const k = b.dataset.toggle; b.setAttribute('aria-pressed', !!S[k]); b.onclick = () => { S[k] = !S[k]; b.setAttribute('aria-pressed', S[k]); if (k === 'look' && !S.look) S.aim = [0, 0]; }; });
   addEventListener('pointermove', (e) => { if (!S.look) return; const r = stage.getBoundingClientRect(); S.aim = [THREE.MathUtils.clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), THREE.MathUtils.clamp(-((e.clientY - r.top) / r.height * 2 - .5), -1, 1)]; }, { passive: true });
+  // 着替え。選んだ服はその時に読み込む。続けて押した時は、最後に選んだものだけを着る
+  const closet = new Wardrobe(m, rig, 'model/fit/', small, info.fit), dye = {}; let busy = 0;
+  const wear = async (n, c) => {
+    const had = closet.now, id = ++busy, colors = FITS[n].colors; dye[n] = c || dye[n] || (colors && Object.keys(colors)[0]); press('[data-fit]', $(`[data-fit=${n}]`)); const wait = setTimeout(() => { if (id === busy) status.textContent = '着替えています…'; }, 150);
+    try { if (!await closet.wear(n, dye[n])) return; } catch (e) { console.error(e); if (id === busy) { press('[data-fit]', $(`[data-fit=${had}]`)); status.textContent = '服を読み込めませんでした。もう一度選んでください'; } return; } finally { clearTimeout(wait); }
+    if (id !== busy) return; status.textContent = ''; $('#colors').hidden = !colors; box($('#colors'), Object.entries(colors || {}).map(([k, v]) => ['color', k, k, chip(v)])); $$('[data-color]').forEach((b) => { b.setAttribute('aria-pressed', b.dataset.color === dye[n]); b.onclick = () => { dye[n] = b.dataset.color; closet.dye(n, dye[n]); press('[data-color]', b); }; });
+  };
+  $$('[data-fit]').forEach((b) => { b.onclick = () => wear(b.dataset.fit); });
   const cur = {}; let last = performance.now(), T = 0, blink = 2.2, talk = 0; const wind = new THREE.Vector3(), keys = new Set([...m.morphs.flatMap((o) => Object.keys(o.morphTargetDictionary)), ...Object.values(FACE).flatMap(Object.keys)]);
   const tick = (now) => {
     const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
@@ -50,7 +63,7 @@ async function start() {
     for (const k of keys) { const v = to[k] || 0; cur[k] = (cur[k] || 0) + (v - (cur[k] || 0)) * (1 - Math.exp(-dt * (S.face === 'Talk' ? 24 : 11))); }
     const o = { ...cur }; if (b) { o.Blink = b * (1 - shut); for (const k of ['HalfLid', 'EyeAngry', 'EyeSad', 'Wide']) o[k] = (o[k] || 0) * (1 - b); } m.setFace({ ...o, ...contour(...rig.view(cam)) }); vol.render(cam);
   };
-  renderer.setAnimationLoop(tick); document.body.classList.add('ready'); status.textContent = ''; window.suiren = { rig, m, cam, ctl, S };
+  renderer.setAnimationLoop(tick); document.body.classList.add('ready'); status.textContent = ''; window.suiren = { rig, m, cam, ctl, S, closet, wear }; const q0 = new URLSearchParams(location.search), f0 = q0.get('fit'); if (FITS[f0]) wear(f0, FITS[f0].colors?.[q0.get('color')] && q0.get('color'));
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
 }
 start().catch((e) => { console.error(e); fail('読み込みに失敗したため、画像を表示しています'); });

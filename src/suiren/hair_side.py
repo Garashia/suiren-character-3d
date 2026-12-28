@@ -122,6 +122,8 @@ class Sides:
         col = cv2.remap(self.src[v][0].astype(np.float32), x[..., 0], x[..., 1], cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE).reshape(-1, 3)[:t.size].reshape(t.shape + (3,)).astype(float)
         if c == "cream":                                        # 拡大すると点線に見える赤い線と、すき間の黒を抑える
             col = lerp(col, srgb("#ece2dc"), np.maximum(smoothstep(.045, .085, col[..., :1] - col[..., 1:2]), smoothstep(.66, .52, col.mean(-1, keepdims=True))) * .94)
+        else:                                                    # 別の束の濃い線が写り込むと、重なりからのぞいた所が黒い点に見えるので、地の色へ戻す
+            col = lerp(col, srgb("#a69cb8"), smoothstep(.56, .40, col.mean(-1, keepdims=True)) * .85)
         ink = smoothstep(.62, .22, (1 - np.abs(s)) * hw) * smoothstep(.02, .10, t) * np.where(hw < 1.4, .5, .85 if shade > .99 else .62); return lerp(col * shade, srgb(INK[c]), ink[..., None])
 
     def spread(self, w, h, E0, E1):

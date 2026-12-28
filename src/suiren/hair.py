@@ -184,6 +184,9 @@ def blade(P, W, N, thick=.20, across=5, root=.35, peak=.42, power=.72):
     return V, F_, tt, ss, un
 
 
+INSET = {"F14": .16, "F15": .20}                              # 頬に垂れる束は、絵のふちの濃い線が横の面へ伸びて染みに見えるので、線の内側だけを貼る
+
+
 class Hair:
     def __init__(self, sk):
         self.sh = Shell(sk); self.mesh = Mesh("Suiren_Hair"); self.attr = {k: [] for k in ("t", "bias")}; self.N = []; self.rng = np.random.default_rng(20261228); self.names = []; self._hang = {}; self.side = Sides(self.sh)
@@ -196,7 +199,7 @@ class Hair:
             P = P + unit(np.cross(unit(np.gradient(P, axis=0)), N)) * (hook * smoothstep(.55, 1, t) ** 1.6)[:, None]
         V, F_, tt, ss, un = blade(P, W, N, thick, root=root, peak=peak, power=power)
         if tex in VIEWS:
-            uv = view_uv(tex, V)
+            uv = view_uv(tex, lerp(V, np.vstack([np.repeat(P[:-1], (len(V) - 1) // (seg - 1), 0), P[-1:]]), INSET.get(name, 0.0)))
         else:
             u0 = self.rng.random() * .70 + .02
             uv = np.stack([(SX0 + STRIP[tex] * SW1 + 6 + (SW1 - 12) * (u0 + (ss * .5 + .5) * min(W / 120, .26))) / AW, 1 - (SY + 6 + (SH - 12) * np.clip(tt, 0, 1)) / AH], 1)
@@ -228,7 +231,7 @@ class Hair:
                 continue
             if v != "F" and i > 3:                                    # 途中から生える束は、根元を下の束へ沈める
                 P = P - self.sh.normal(P) * (7 * smoothstep(.30, 0, np.linspace(0, 1, 48)))[:, None]
-            k = VIEWS[v][3]; self.put(P, W * k * 1.12, v, f"{v}{i}", layer=layer, seg=22, thick=.12 if W * k > 20 else .2, peak=.4, root=.14, power=.5)
+            k = VIEWS[v][3]; self.put(P, W * k * 1.12, v, f"{v}{i}", layer=layer, seg=22, thick=.12 if W * k > 20 else .2, peak=.4, root=.14 if pts[0][1] < 600 else .02, power=.5)          # 途中から生える細い束は、根元も尖らせて切り口を見せない
 
     def build(self):
         self.dome = self.spread(); self.ribbons(); 

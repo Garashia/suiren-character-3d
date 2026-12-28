@@ -44,6 +44,8 @@ export class Rig {
     this.poses = {}; for (const k in POSES) this.poses[k] = this.solve(POSES[k]); this.cur = 'Stand'; this.from = null; this.k = 1; this.q = {}; for (const n of this.order) this.q[n] = this.poses.Stand[n].clone(); this.rootY = 0; this.springs = []; this.extra = {};
     this.initSprings();
   }
+  // 軍服の腕は、片マントのぶん左右の位置が 13 mm ずれている。私服ではそろえる（形は src/suiren/tailor.py の SHIFT）
+  level(k) { for (const s of 'LR') { const b = this.b['Shoulder_' + s]; b.o.position.copy(b.lp).add(V(.012903 * k, 0, 0).applyQuaternion(this.b[b.parent].q.clone().invert())); } }
   // 頭から見たカメラの向き [左右, 見下ろし]（度）。ポーズや首の動きも入った、いまの顔に対する角度
   view(cam) { const h = this.b.Head, m = h.o.getWorldQuaternion(Q()).multiply(h.q.clone().invert()).invert(), d = cam.position.clone().sub(h.o.getWorldPosition(V(0, 0, 0))).applyQuaternion(m).normalize(); return [Math.atan2(d.x, d.z), Math.asin(d.y)].map(THREE.MathUtils.radToDeg); }
   // ポーズの書き方から、骨ごとの局所回転を出す
