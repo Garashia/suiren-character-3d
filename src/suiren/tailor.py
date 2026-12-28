@@ -141,7 +141,7 @@ class Chart:
 class Fit(Mesh):
     """1 着ぶん。布の種類（役）は頂点カラーの R に番号で入れ、色はビューア側で決める"""
 
-    def __init__(self, name): super().__init__(name); self.vt = []; self.charts = []; self.Nl = []; self.casts = []
+    def __init__(self, name): super().__init__(name); self.vt = []; self.charts = []; self.Nl = []; self.casts = []; self.soft = []
 
     def put(self, V, F, uv, role, tag, N=None, line=1.0, dim=1.0):
         V = np.asarray(V, float).reshape(-1, 3); c = np.zeros((len(V), 4)); c[:, 0] = (ROLES.index(role) + .5) / 16; c[:, 1] = np.minimum(np.asarray(dim) * .8, 1); c[:, 3] = line; self.add(V, F, uv=uv, color=c); self.vt.append((tag, len(V))); self.Nl.append(vertex_normals(V, F) if N is None else np.asarray(N, float).reshape(-1, 3))
@@ -170,8 +170,8 @@ class Fit(Mesh):
         return out
 
     # ---- 格子の布
-    def sheet(self, G, role, tag, paint=None, wrap=False, f=None, N=None, line=1.0, out=None, lip="", thick=2.2, deep=9.0, lining=None, scale=1.0, dim=1.0, hole=None, lvl=0, cast=0):
-        """格子 G (縦, 横, 3) を布にする。f があれば向きをその式から取る。lip は内へ折る縁（t 上, b 下, l 左, r 右）、lining は裏地の役"""
+    def sheet(self, G, role, tag, paint=None, wrap=False, f=None, N=None, line=1.0, out=None, lip="", thick=2.2, deep=9.0, lining=None, scale=1.0, dim=1.0, hole=None, lvl=0, cast=0, soft=None):
+        """格子 G (縦, 横, 3) を布にする。f があれば向きをその式から取る。lip は内へ折る縁（t 上, b 下, l 左, r 右）、lining は裏地の役、soft は面の向きをならす幅（縦と横のますの数）"""
         G = np.asarray(G, float); m, n = G.shape[:2]; F = grid_faces(m, n); P = G.reshape(-1, 3); Ng = vertex_normals(P, F); rim = []
         if hole is not None: P, F, rim = self.pierce(P, F, hole)
         if wrap: Q = Ng.reshape(m, n, 3); Q[:, 0] = Q[:, -1] = unit(Q[:, 0] + Q[:, -1]); Ng = Q.reshape(-1, 3)
@@ -180,7 +180,9 @@ class Fit(Mesh):
         if f is not None: g = unit(grad(f, P)); Ng = unit(np.where((g * Ng).sum(-1, keepdims=True) > .82, g, Ng))
         if N is not None: Ng = np.asarray(N, float).reshape(-1, 3)
         mm = (max(np.median(np.linalg.norm(np.diff(G, axis=1), axis=2).sum(1)), 4.0), max(np.median(np.linalg.norm(np.diff(G, axis=0), axis=2).sum(0)), 4.0)); i = len(self.charts); self.charts.append(dict(G=G, N=Ng.reshape(m, n, 3), mm=mm, paint=paint, scale=scale, lvl=lvl))
-        q, r = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m)); U = np.stack([i * 2 + q, r], -1).reshape(-1, 2); self.put(P, F, U, role, tag, Ng, line, dim)
+        q, r = np.meshgrid(np.linspace(0, 1, n), np.linspace(0, 1, m)); U = np.stack([i * 2 + q, r], -1).reshape(-1, 2)
+        if soft: self.soft.append((len(self.V), m, n, soft))
+        self.put(P, F, U, role, tag, Ng, line, dim)
         N3 = Ng.reshape(m, n, 3); G = P.reshape(m, n, 3)
         for k in lip:                                                # 縁の折り返し
             e, e2 = dict(t=(np.s_[0], np.s_[1]), b=(np.s_[-1], np.s_[-2]), l=(np.s_[:, 0], np.s_[:, 1]), r=(np.s_[:, -1], np.s_[:, -2]))[k]; a = G[e]; d = unit(G[e2] - a); b = a - N3[e] * thick + d * .6; L = np.stack([a, a - N3[e] * thick * .5 - d * .5, b, b + d * deep - N3[e] * .8]); Fl = grid_faces(4, len(a)); Nl = vertex_normals(L.reshape(-1, 3), Fl)
@@ -260,7 +262,11 @@ class Fit(Mesh):
             P = self.V[o:o + c]
             for k, v in weights(P + [0, YS, 0], tag).items(): W.setdefault(k, np.zeros(n))[o:o + c] += v
             o += c
-        self.W = limit4(W); a = sum((v for k, v in self.W.items() if k.split("_")[0] in ("Shoulder", "UpperArm", "LowerArm", "Hand")), np.zeros(n)); P, self.N = figure.warp(self.V + [0, YS, 0], self.N); self.V = P * MM; self.V[:, 0] -= a * SHIFT * MM; return self
+        self.W = limit4(W); a = sum((v for k, v in self.W.items() if k.split("_")[0] in ("Shoulder", "UpperArm", "LowerArm", "Hand")), np.zeros(n)); P, self.N = figure.warp(self.V + [0, YS, 0], self.N); self.V = P * MM; self.V[:, 0] -= a * SHIFT * MM
+        for o, m, n, k in self.soft:                                  # 体格の変形のあとで、肌の明暗が横じまにならないようにならす
+            from scipy.ndimage import gaussian_filter
+            self.N[o:o + m * n] = unit(gaussian_filter(self.N[o:o + m * n].reshape(m, n, 3), (*k, 0), mode=("nearest", "wrap", "nearest"))).reshape(-1, 3)
+        return self
 
 
 # ------------------------------------------------------------------ 重み（位置だけで決めるので、重なった布どうしが同じように動く）
