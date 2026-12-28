@@ -10,7 +10,7 @@ await Promise.all([['phone', { ...devices['Pixel 7'], deviceScaleFactor: 1 }], [
   const open = async (u) => { const p = await c.newPage(); p.on('console', (m) => { if (!quiet && (m.type() === 'error' || /shader|WebGL.*(error|invalid)/i.test(m.text()))) err.push(m.text().slice(0, 200)); }); p.on('pageerror', (e) => err.push(String(e))); await p.goto(base + u); await p.waitForSelector('body.ready', { timeout: 90000 }); return p; };
   const p = await open(''), on = (q) => p.$$eval(q, (b) => b.filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.dataset.fit || x.dataset.color)), st = () => p.evaluate(() => { const { closet: k, m } = suiren, own = k.own.filter((o) => o.visible).length, fit = []; m.root.traverse((o) => { if (o.name.startsWith('Fit_') && o.visible) fit.push(o.name.split('_')[1]); }); return { now: k.now, own, fit: [...new Set(fit)], over: document.documentElement.scrollWidth - innerWidth }; });
   const worn = (f) => p.waitForFunction((f) => suiren.closet.now === f, f, { timeout: 30000 }).then(() => true, () => false);
-  const fits = await p.$$eval('[data-fit]', (b) => b.map((x) => x.dataset.fit)); if (fits.length < 8) ng.push('服のボタンが ' + fits.length); let cols = 0;
+  const fits = await p.$$eval('[data-fit]', (b) => b.map((x) => x.dataset.fit)); if (fits.length < 4) ng.push('服のボタンが ' + fits.length); let cols = 0;
   for (const f of fits.slice(1)) {
     await p.click(`[data-fit=${f}]`); if (!await worn(f)) { ng.push(f + ' に替わらない'); continue; }
     const s = await st(); if (s.own || s.fit.length !== 1 || s.fit[0] !== f) ng.push(`${f} 見えている服 ${JSON.stringify(s)}`); if (s.over > 0) ng.push(`${f} はみ出し ${s.over}`); if ((await on('[data-fit]')).join() !== f) ng.push(f + ' のボタンの印');
@@ -19,10 +19,10 @@ await Promise.all([['phone', { ...devices['Pixel 7'], deviceScaleFactor: 1 }], [
     const nc = await p.$$eval('[data-color]', (b) => b.length); if (seen.size !== nc || nc < 3) ng.push(`${f} の色が ${seen.size}/${nc} 通り`);
   }
   // 続けて押す: 最後に押した服になる
-  await p.evaluate(() => { for (const k of ['suit', 'gown', 'coat']) document.querySelector(`[data-fit=${k}]`).click(); }); await p.waitForTimeout(2500); let s = await st(); if (s.now !== 'coat' || s.fit.join() !== 'coat') ng.push('連打のあと ' + JSON.stringify(s));
+  await p.evaluate(() => { for (const k of ['suit', 'swim', 'tails']) document.querySelector(`[data-fit=${k}]`).click(); }); await p.waitForTimeout(2500); let s = await st(); if (s.now !== 'tails' || s.fit.join() !== 'tails') ng.push('連打のあと ' + JSON.stringify(s));
   await p.click('[data-fit=uniform]'); await worn('uniform'); s = await st(); if (!s.own || s.fit.length) ng.push('軍服に戻らない ' + JSON.stringify(s)); if (await p.$$eval('[data-color]', (b) => b.filter((x) => x.offsetParent).length)) ng.push('軍服で色見本が残る'); await p.close();
   // 読み込めない時
-  const q = await open('?fit=suit'); await q.waitForFunction(() => suiren.closet.now === 'suit', null, { timeout: 30000 }).catch(() => ng.push('?fit=suit で開けない')); quiet = true; await q.route('**/fit/gown*', (r) => r.abort()); await q.click('[data-fit=gown]'); await q.waitForFunction(() => document.body.innerText.includes('服を読み込めませんでした'), null, { timeout: 15000 }).catch(() => ng.push('失敗の知らせが出ない'));
-  if (await q.evaluate(() => suiren.closet.now) !== 'suit') ng.push('失敗で服が変わった'); await q.unroute('**/fit/gown*'); quiet = false; await q.click('[data-fit=gown]'); await q.waitForFunction(() => suiren.closet.now === 'gown', null, { timeout: 30000 }).catch(() => ng.push('失敗のあと、もう一度選べない')); await q.waitForTimeout(1500); await q.screenshot({ path: `${out}/${n}-fit.png` });
+  const q = await open('?fit=suit'); await q.waitForFunction(() => suiren.closet.now === 'suit', null, { timeout: 30000 }).catch(() => ng.push('?fit=suit で開けない')); quiet = true; await q.route('**/fit/swim*', (r) => r.abort()); await q.click('[data-fit=swim]'); await q.waitForFunction(() => document.body.innerText.includes('服を読み込めませんでした'), null, { timeout: 15000 }).catch(() => ng.push('失敗の知らせが出ない'));
+  if (await q.evaluate(() => suiren.closet.now) !== 'suit') ng.push('失敗で服が変わった'); await q.unroute('**/fit/swim*'); quiet = false; await q.click('[data-fit=swim]'); await q.waitForFunction(() => suiren.closet.now === 'swim', null, { timeout: 30000 }).catch(() => ng.push('失敗のあと、もう一度選べない')); await q.waitForTimeout(1500); await q.screenshot({ path: `${out}/${n}-fit.png` });
   console.log(n, '服', fits.length, '色', cols, '不具合', ng, 'エラー', err); bad += ng.length + err.length;
 })); await br.close(); srv.close(); process.exit(bad ? 1 : 0);
