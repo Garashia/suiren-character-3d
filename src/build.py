@@ -49,8 +49,8 @@ def main():
     B.reset(); coll = {}; made = []
     def put(mesh, mats, group, **k):
         c = coll.setdefault(group, B.collection(group)); o = B.to_object(mesh, mats, c, **k); made.append(o); a = getattr(mesh, "attr", None) or {}
-        if "view" in a:                                          # 毛束の元の絵の番号と、束の幅のどこか。見る角度で束を入れ替えるのに使う
-            me = o.data; v = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", v); l = me.uv_layers.new(name="View"); l.data.foreach_set("uv", np.stack([(a["view"][v] + .5) / 16, 1 - (a["cross"][v] * .5 + .5)], 1).astype(np.float32).ravel()); me.uv_layers.active_index = 0
+        if "bias" in a:                                          # 毛束の重なりの順（手前へ寄せる mm）
+            me = o.data; v = np.empty(len(me.loops), int); me.loops.foreach_get("vertex_index", v); l = me.uv_layers.new(name="Bias"); l.data.foreach_set("uv", np.stack([a["bias"][v] / 16 + .5, 0 * a["bias"][v]], 1).astype(np.float32).ravel()); me.uv_layers.active_index = 0
         return o
     def stage(name, fn):
         """部位ごとに作った結果を残しておき、--only で選ばなかった部位は前の結果を使う"""
@@ -73,8 +73,8 @@ def main():
     M = lambda n, t=None: simple(n, t and os.path.join(TEX, t))
     def hair():
         from suiren.head import Skull
-        from suiren.hair import Hair, paint, paint_views
-        h = Hair(Skull()); r = h.build(); paint(os.path.join(TEX, "hair.png")); paint_views(os.path.join(TEX, "hairview.png")); h.bake(os.path.join(TEX, "dome.png"))
+        from suiren.hair import Hair, paint
+        h = Hair(Skull()); r = h.build(); paint(os.path.join(TEX, "hair.png"), h.tile); h.bake(os.path.join(TEX, "dome.png"))
         for m in r.values():
             m.N = None if m.N is None else m.N; world_head(m)
         return r
@@ -89,7 +89,7 @@ def main():
     for n, m in parts.items():
         put(m, mats.get(n) or M("SU_Eyes", "eyes.png"), "Head")
     for n, m in hr.items():
-        put(m, M({"Suiren_Hair": "SU_Hair", "Suiren_HairPlate": "SU_HairPlate", "Suiren_HairView": "SU_HairView", "Suiren_HairCap": "SU_HairCap"}[n], {"Suiren_Hair": "hair.png", "Suiren_HairPlate": "dome.png", "Suiren_HairView": "hairview.png"}.get(n)), "Hair")
+        put(m, M({"Suiren_Hair": "SU_Hair", "Suiren_HairPlate": "SU_HairPlate", "Suiren_HairCap": "SU_HairCap"}[n], {"Suiren_Hair": "hair.png", "Suiren_HairPlate": "dome.png"}.get(n)), "Hair")
     for n, m in un.items():
         put(m, [M("SU_Cloth", "cloth.png"), M("SU_ClothB", "body.png")] if n == "Suiren_Uniform" else M(dict(Suiren_Uniform="SU_Cloth", Suiren_Gold="SU_Gold", Suiren_Gem="SU_Gem", Suiren_Hands="SU_SkinBody")[n], "cloth.png" if n == "Suiren_Uniform" else None), "Body")
     if BN: rig.armature(BN, list(made), B.collection("Rig")); log("骨", len(BN))
@@ -100,15 +100,15 @@ def main():
                               export_image_format="NONE", export_materials="EXPORT", export_vertex_color="ACTIVE", export_all_vertex_colors=False)
     tex = []
     for f in sorted(os.listdir(TEX)):
-        if f.endswith(".png") and f not in ("eyes.png", "iris.png"):
+        if f.endswith(".png") and f not in ("eyes.png", "iris.png") and not f.startswith("fit_"):      # fit_ は私服（fits.py が書き出す）
             # 顔はなめらかな濃淡だけなので、圧縮で段や輪が出ないよう無劣化にする
             n = f[:-4]; im = Image.open(os.path.join(TEX, f)); kw = dict(method=4, lossless=n.startswith("face"), exact=n.startswith("eyes")); im.save(os.path.join(PUB, n + ".webp"), quality=90, **kw); im.resize((im.width // 2, im.height // 2), Image.LANCZOS).save(os.path.join(PUB + "-s", n + ".webp"), quality=88, **kw); tex.append(n)
-    json.dump(dict(tex=tex, mark=hashlib.sha256(open(os.path.join(OUT, "suiren.glb"), "rb").read()).hexdigest()[:8]), open(os.path.join(OUT, "info.json"), "w"))
+    json.dump(dict(tex=tex, mark=hashlib.sha256(b"".join(open(f, "rb").read() for f in [os.path.join(OUT, "suiren.glb")] + [os.path.join(PUB, n + ".webp") for n in tex])).hexdigest()[:8]), open(os.path.join(OUT, "info.json"), "w"))
     log("書き出し", round(os.path.getsize(os.path.join(OUT, "suiren.glb")) / 1e6, 2), "MB")
     if "--release" in ARGS:                                      # 配布用: 絵を埋め込んだ GLB と、.blend
         rel = path("work", "release", "x")[:-1]; os.makedirs(rel, exist_ok=True)
-        for o in made:                                            # 見る角度で入れ替える髪の面は、公開ページの描き方が前提なので外す。基準の顔は口を閉じる
-            hv = "HairView" in o.name; o.hide_render = hv; o.hide_set(hv); o.select_set(not hv); kb = o.data.shape_keys
+        for o in made:                                            # 基準の顔は口を閉じる
+            o.select_set(True); kb = o.data.shape_keys
             for k, v in (("Close", 1.0),):
                 if kb and k in kb.key_blocks: kb.key_blocks[k].value = v
         for o in bpy.data.objects:

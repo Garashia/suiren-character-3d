@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#dcd7e2">
 <title>睡蓮 3D</title>
-<meta name="description" content="銀髪の男装王子「睡蓮」の3Dモデル。回して、表情とポーズを変えて見られます。">
+<meta name="description" content="銀髪の男装王子「睡蓮」の3Dモデル。回して、服装と表情とポーズを変えて見られます。">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><path d='M16 1l3 11 12 4-12 4-3 11-3-11L1 16l12-4z' fill='%23b08a58'/></svg>">
 <style>
 :root{--ink:#241f29;--sub:#655d6e;--line:#cbc3d1;--paper:#f4f0f3;--stage-a:#eeeaf1;--stage-b:#cfc8d8;--gold:#8d6a3a;--on:#2f2936;--onink:#f3e3c6;color-scheme:light;font-family:system-ui,"Hiragino Sans","Noto Sans JP",sans-serif;color:var(--ink);background:var(--paper)}
@@ -27,6 +27,7 @@ button{font:inherit;font-size:.92rem;min-height:44px;padding:.4em .95em;border:1
 button:hover{border-color:var(--on)}button[aria-pressed=true]{background:var(--on);color:var(--onink);border-color:var(--on)}
 button:focus-visible,a:focus-visible{outline:3px solid #8a6bb0;outline-offset:2px}button:disabled{opacity:.45;cursor:not-allowed}
 .views button{font-size:.8rem;min-width:52px;padding:.3em .5em;background:rgba(255,255,255,.82)}.views button[aria-pressed=true]{background:var(--on)}
+.colors{margin-top:10px}.colors[hidden]{display:none}.colors button{display:inline-flex;align-items:center;gap:.55em;font-size:.86rem;padding:.35em .8em .35em .6em}.colors i{width:20px;height:20px;border-radius:50%;border:1px solid rgba(36,31,41,.35);background:linear-gradient(115deg,var(--a) 58%,var(--b) 58%)}.colors button[aria-pressed=true] i{border-color:var(--onink)}
 .links{display:grid;border-top:1px solid var(--line);font-size:.95rem}.links a{padding:13px 2px;border-bottom:1px solid var(--line);text-decoration:none;display:flex;justify-content:space-between;gap:12px}.links a:hover{color:var(--gold)}.links span{color:var(--sub);font-size:.82rem;white-space:nowrap}
 .note{margin:0;font-size:.85rem;line-height:1.75;color:var(--sub)}
 @media (min-width:900px){.app{grid-template:100svh/minmax(0,1fr) 372px}#stage{height:100svh;position:relative}.panel{border-top:0;border-left:3px solid var(--on);box-shadow:inset 2px 0 0 #c9a26c;overflow:auto;height:100svh;padding:28px 26px}.mark{left:30px;top:26px}.views{right:18px;top:26px}}
@@ -50,6 +51,7 @@ button:focus-visible,a:focus-visible{outline:3px solid #8a6bb0;outline-offset:2p
     <div id="status" role="status"></div>
   </section>
   <div class="panel">
+    <fieldset><legend>服装</legend><div class="row" id="fits"></div><div class="row colors" id="colors" role="group" aria-label="服の色" hidden></div></fieldset>
     <fieldset><legend>ポーズ</legend><div class="row">
       <button data-pose="Stand" aria-pressed="true">立ち姿</button><button data-pose="Hip" aria-pressed="false">腰に手</button><button data-pose="Bow" aria-pressed="false">お辞儀</button><button data-pose="Invite" aria-pressed="false">手を差し出す</button><button data-pose="Think" aria-pressed="false">考える</button><button data-pose="Wave" aria-pressed="false">手を振る</button><button data-pose="A" aria-pressed="false">設定画の姿勢</button>
     </div></fieldset>

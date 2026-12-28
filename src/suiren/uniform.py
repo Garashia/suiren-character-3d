@@ -303,6 +303,7 @@ def hands():
     from .limbs import arm_mesh, nails, JOINTS, A_, B_, C_, WRIST
     M = np.stack([A_, B_, C_]); V, F, _ = arm_mesh(True); N = nails(); m = Mesh("Suiren_Hands"); q = (V - WRIST) @ M.T; ok = q[:, 0] > -46; ix = -np.ones(len(V), int); ix[ok] = np.arange(ok.sum()); F = [tuple(ix[list(f)]) for f in F if ok[list(f)].all()]; q = q[ok]; qn = (N.V - WRIST) @ M.T; J = {}
     a = unit(np.array([33.0, -6, -111])); b = unit(np.array([1.0, -.10, 0]) - a * (np.array([1.0, -.10, 0]) @ a)); c = np.cross(b, a); T = np.stack([a, b, c]); x, z = W_(MIR - 254, 700); O = np.array([x, 12.0 + YS, z]); red = np.zeros(len(q)); k = .90
+    s = 1 - .24 * smoothstep(-14, -42, q[:, 0]); mid = np.median(q[(q[:, 0] < -8) & (q[:, 0] > -20), 1:], 0); q[:, 1:] = mid + (q[:, 1:] - mid) * s[:, None]            # 袖の中に入る手首は細くして、細い袖口からはみ出さないようにする
     for name, P in JOINTS.items():
         p = (P - WRIST) @ M.T
         for i, w in ((0, .4), (1, .4), (2, .35), (3, .7)): red = np.maximum(red, w * np.exp(-(np.linalg.norm(q - p[i], axis=1) / 11) ** 2))

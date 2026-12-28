@@ -102,7 +102,7 @@ def assign(parts, J):
     for n, m in parts.items():
         m.W = {}
         if hasattr(m, "vt"): W = part_weights(m, J, B)
-        elif n in ("Suiren_Hair", "Suiren_HairPlate", "Suiren_HairView"): W = hair_weights(m)
+        elif n in ("Suiren_Hair", "Suiren_HairPlate"): W = hair_weights(m)
         elif n == "Suiren_Head":
             z = m.V[:, 2] / MM; f = smoothstep(1500, 1545, z); y = m.V[:, 1] / MM; f = np.where(z > 1530, np.maximum(f, smoothstep(6, -28, y)), f); W = {"Head": f, "Neck": (1 - f) * smoothstep(1448, 1478, z), "Chest": (1 - f) * (1 - smoothstep(1448, 1478, z))}
         else: W = {"Head": np.ones(len(m.V))}
