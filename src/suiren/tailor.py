@@ -141,7 +141,7 @@ class Chart:
 class Fit(Mesh):
     """1 着ぶん。布の種類（役）は頂点カラーの R に番号で入れ、色はビューア側で決める"""
 
-    def __init__(self, name): super().__init__(name); self.vt = []; self.charts = []; self.Nl = []; self.casts = []; self.soft = []
+    def __init__(self, name): super().__init__(name); self.vt = []; self.charts = []; self.Nl = []; self.casts = []; self.soft = []; self.bust = 1.0; self.dual = 0.0; self.fa = 1.0
 
     def put(self, V, F, uv, role, tag, N=None, line=1.0, dim=1.0):
         V = np.asarray(V, float).reshape(-1, 3); c = np.zeros((len(V), 4)); c[:, 0] = (ROLES.index(role) + .5) / 16; c[:, 1] = np.minimum(np.asarray(dim) * .8, 1); c[:, 3] = line; self.add(V, F, uv=uv, color=c); self.vt.append((tag, len(V))); self.Nl.append(vertex_normals(V, F) if N is None else np.asarray(N, float).reshape(-1, 3))
@@ -262,7 +262,7 @@ class Fit(Mesh):
             P = self.V[o:o + c]
             for k, v in weights(P + [0, YS, 0], tag).items(): W.setdefault(k, np.zeros(n))[o:o + c] += v
             o += c
-        self.W = limit4(W); a = sum((v for k, v in self.W.items() if k.split("_")[0] in ("Shoulder", "UpperArm", "LowerArm", "Hand")), np.zeros(n)); P, self.N = figure.warp(self.V + [0, YS, 0], self.N); self.V = P * MM; self.V[:, 0] -= a * SHIFT * MM
+        self.W = limit4(W); a = sum((v for k, v in self.W.items() if k.split("_")[0] in ("Shoulder", "UpperArm", "LowerArm", "Hand")), np.zeros(n)); P, self.N = figure.warp(self.V + [0, YS, 0], self.N, bust=self.bust, dual=self.dual, fa=self.fa); self.V = P * MM; self.V[:, 0] -= a * SHIFT * MM
         for o, m, n, k in self.soft:                                  # 体格の変形のあとで、肌の明暗が横じまにならないようにならす
             from scipy.ndimage import gaussian_filter
             self.N[o:o + m * n] = unit(gaussian_filter(self.N[o:o + m * n].reshape(m, n, 3), (*k, 0), mode=("nearest", "wrap", "nearest"))).reshape(-1, 3)
