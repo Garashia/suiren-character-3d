@@ -176,13 +176,8 @@ def _body_sdf_builder():
     base_T = torso(NAPE(-8.5), slim=True)
     arms = [Arm(s, ARMW, ARMD) for s in (1, -1)]
 
-    def torso_with_bust(P):
-        P = np.asarray(P, float)
-        orig_shape = P.shape
-        Q = P.reshape(-1, 3)
-        d0 = base_T(Q)
-
-        q = np.stack([np.abs(Q[:, 0]), Q[:, 1], Q[:, 2]], 1)
+    def _one_lobe(Q, sx):
+        q = np.stack([Q[:, 0] * sx, Q[:, 1], Q[:, 2]], 1)
         v = q - C_L
         s, k = np.sin(OPEN), np.cos(OPEN)
         vr = np.stack([v[:, 0] * k + v[:, 1] * s, -v[:, 0] * s + v[:, 1] * k, v[:, 2]], 1)
@@ -194,19 +189,35 @@ def _body_sdf_builder():
         tr = np.array([tr[0], tr[1] * tc - tr[2] * tp, tr[1] * tp + tr[2] * tc])
         d_lobe = capsule(vr, (0.0, 0.0, 0.0), tr, R_LO, R_HI)
         d_full = ellipsoid(vr, (2.0, -12.0, 4.0), (64.0, 66.0, 58.0))
-        d_each = sdf_smin(d_lobe, d_full, 22.0)
+        return sdf_smin(d_lobe, d_full, 22.0)
 
+    def torso_with_bust(P):
+        P = np.asarray(P, float)
+        orig_shape = P.shape
+        Q = P.reshape(-1, 3)
+        d0 = base_T(Q)
+
+        dL = _one_lobe(Q, 1.0)
+        dR = _one_lobe(Q, -1.0)
         z = Q[:, 2]
-        xa = q[:, 0]
+        xa = np.abs(Q[:, 0])
         front = smoothstep(20.0, -40.0, Q[:, 1])
-        # 上部に豊かな丸みを残しつつ中央は Y 字に割らず、下側は引き締めて肋骨へ繋ぐ
-        k_up = 26.0 * smoothstep(1336.0, 1412.0, z) * smoothstep(14.0, 44.0, xa)
+
+        # 中〜下部（z<1345）はすっきりと一本の縦谷間に保ち、上部内側（z=1335..1395）だけ滑らかにつないで Y 字の段差を消す
+        k_pair = 28.0 * smoothstep(1335.0, 1388.0, z) * smoothstep(52.0, 0.0, xa)
+        d_each = sdf_smin(dL, dR, np.maximum(k_pair, 0.5))
+
+        k_up = 34.0 * smoothstep(1332.0, 1405.0, z)
         k_dn = 14.0 + 4.0 * smoothstep(64.0, 28.0, xa)
         k_side = 22.0 * smoothstep(82.0, 142.0, xa)
         k_b = np.maximum(np.maximum(k_up, k_dn), k_side)
-        k_b = lerp(5.0, k_b, smoothstep(8.0, 34.0, xa))
+        cleft_w = smoothstep(1366.0, 1326.0, z)
+        k_b = lerp(4.0, k_b, smoothstep(8.0, 34.0, xa)) * cleft_w + np.maximum(k_b, 26.0) * (1.0 - cleft_w)
         d_out = sdf_smin(d0, d_each, k_b)
-        return lerp(d0, d_out, front).reshape(orig_shape[:-1])
+
+        upper_flat = smoothstep(1338.0, 1386.0, z) * smoothstep(38.0, 8.0, xa)
+        d_soft = d_out + (d0 - d_out) * (upper_flat * 0.48)
+        return lerp(d0, d_soft, front).reshape(orig_shape[:-1])
 
     def full_with_arms(P):
         P = np.asarray(P, float)
@@ -429,6 +440,10 @@ def regalia(o):
     verts = np.where(pin[:, None], verts, verts - g_tmp * np.clip(d_tmp, -2.5, 2.5)[..., None] * 0.65)
     # 法線と面向き（外向き = grad(B_sdf)）
     N_skin = unit(grad(B_sdf, verts, 1.4))
+    # 上部内側（Y 字に影が割れやすい領域）の法線だけを胸壁側へ軽く馴染ませる
+    vx0, vy0, vz0 = verts[:, 0], verts[:, 1], verts[:, 2]
+    w_uy = smoothstep(42.0, 6.0, np.abs(vx0)) * smoothstep(1336.0, 1380.0, vz0) * smoothstep(-85.0, -135.0, vy0)
+    N_skin = unit(lerp(N_skin, np.array([0.0, -0.97, 0.24]), (w_uy * 0.45)[:, None]))
     N_neck = unit((verts - np.array([0.0, 22.0, 1500.0])) * [1, 1, 0])
     N_skin = unit(lerp(N_skin, N_neck, smoothstep(1474.0, 1488.0, verts[:, 2])[:, None]))
     faces_list = [tuple(int(i) for i in f) for f in f_arr]
@@ -439,10 +454,10 @@ def regalia(o):
     vax = np.abs(vx)
     fr = smoothstep(20.0, -50.0, vy)
     clv = np.exp(-((vz - 1432.0 + .06 * vax) / 7.5) ** 2) * smoothstep(18, 42, vax) * smoothstep(126, 90, vax)
-    # 谷間は上部をフラットに保ち、中〜下部の間だけに柔らかい一本線の影を入れる
-    valley = np.exp(-(vax / 11.5) ** 2) * smoothstep(1372.0, 1336.0, vz) * smoothstep(1272.0, 1304.0, vz)
+    # 谷間は上部（z>1352）へ広げず、中〜下部の間だけに細い一本線の影を入れる
+    valley = np.exp(-(vax / 9.5) ** 2) * smoothstep(1352.0, 1326.0, vz) * smoothstep(1284.0, 1308.0, vz)
     # 1影（球体の下〜外側を包む丸い陰影）＋ 2影（バージスライン際を引き締める濃い影）
-    sh1 = smoothstep(1328.0, 1278.0, vz) * smoothstep(148.0, 104.0, vax) * smoothstep(12.0, 32.0, vax) * smoothstep(-105.0, -148.0, vy)
+    sh1 = smoothstep(1324.0, 1278.0, vz) * smoothstep(148.0, 104.0, vax) * smoothstep(12.0, 32.0, vax) * smoothstep(-105.0, -148.0, vy)
     sh2 = np.exp(-((vz - 1273.0 - .0028 * (vax - 66.0) ** 2) / 11.0) ** 2) * smoothstep(138, 94, vax) * smoothstep(14, 32, vax)
     navel = np.exp(-(vx / 4.2) ** 2 - ((vz - 1110.0) / 8.0) ** 2)
     # 胸の上前カーブに柔らかいツヤ感ハイライト（dim > 1.0 を vC.g で反映、上限 1.22）
