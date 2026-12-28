@@ -17,7 +17,7 @@ export const FITS = {
   swim: { label: '水着', look: { main: [0, .12], accent: [.22, .08] }, colors: { 黒銀: { chip: '#d6d9e6', main: ['#23222b', '#d6d9e6'], accent: ['#2a2833', '#c9ccda'], leather: ['#201e25', '#201e25'], metal: ['#c6cad8', '#ffffff'] }, 深藍: { chip: '#c3d6ee', main: ['#1d2a4c', '#c3d6ee'], accent: ['#24335c', '#bcd0ea'], leather: ['#1b2036', '#1b2036'], metal: ['#c9d2e2', '#ffffff'] }, 紫紺: { chip: '#dcd3f0', main: ['#372c58', '#dcd3f0'], accent: ['#2a2833', '#b9add8'], leather: ['#231f30', '#231f30'], metal: ['#cfc9de', '#ffffff'] }, 白銀: { chip: '#4a4468', main: ['#eceaf0', '#4a4468'], accent: ['#e4e1ec', '#8f8ab0'], leather: ['#d9d5e0', '#d9d5e0'], metal: ['#b9bdce', '#ffffff'], sole: ['#a5a1b0', '#a5a1b0'] } } },
   regalia: {
     label: '礼装',
-    skinShade: [.94, .78, .77],
+    skinShade: [.92, .83, .82],
     look: { main: [.20, .12], sub: [.18, .09], shirt: [.46, .18], accent: [.22, .12], lining: [.16, .08], leather: [.62, .18], metal: [.92, .22], satin: [.95, .36], sole: [.12, .06], skin: [0, 0] },
     colors: {
       黒金: { chip: '#d8b26a', main: ['#1d1a24', '#d4ae62'], sub: ['#ece6e1', '#caa15b'], shirt: ['#1a1822', '#dcb468'], accent: ['#601830', '#aa7c52'], lining: ['#3b3352', '#a89ac8'], leather: ['#18161e', '#cfa862'], metal: ['#d8b26a', '#fff0c4'], satin: ['#2b2c72', '#a8b4ff'], sole: ['#141218', '#141218'] },
