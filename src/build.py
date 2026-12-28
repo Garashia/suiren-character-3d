@@ -59,13 +59,15 @@ def main():
             r = fn(); pickle.dump(r, open(f, "wb")); log(name); return r
         return pickle.load(open(f, "rb"))
     def head():
-        from suiren.head import Face
+        from suiren.head import Face, view_fields, MM
         from suiren import face_parts as fp, ear
         face = Face(); parts = fp.build(face); log("顔の形")
         if not FAST or not os.path.exists(os.path.join(TEX, "face.png")):
             fp.paint_face(face, os.path.join(TEX, "face.png"), 1024 if "--draft" in ARGS else 2048); fp.paint_lift(face, os.path.join(TEX, "face_lift.png"), 512); ear.paint(os.path.join(TEX, "ear.png"))
             from suiren import eyes; eyes.paint(*(os.path.join(TEX, n + ".png") for n in ("eyes_over", "eyes_under", "eyes"))); log("顔の絵")
-        for m in parts.values():
+        for n, m in parts.items():
+            if n != "Suiren_Ears":
+                for k, d in view_fields(m.V / MM).items(): m.keys[k] = d * MM          # 顔の向きごとの小さな補正。肌・目・眉・口に同じ式を掛ける
             if getattr(m, "ow", None) is not None:                 # 頂点カラーの A に輪郭線の太さを入れる
                 m.C[:, 3] = np.where(m.ow > .5, 1, 0)
             world_head(m)

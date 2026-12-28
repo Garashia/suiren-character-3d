@@ -41,6 +41,18 @@ def split_folds(F, UV, base, keys, r=9.0):
     return out, uvs
 
 
+def split_jaw(F, UV, base, th, ph, face, z0=1448.0, z1=1532.0):
+    """あごの線のまわりの四角い面を、本来の曲面に近い側の対角線で分ける。向きを描画側へ任せると、斜めに走る線がぎざぎざになる"""
+    n, out, uvs = th.size, [], []; t, p = th.ravel(), ph.ravel()
+    q = np.array([f if len(f) == 4 and max(f) < n else (0, 0, 0, 0) for f in F]); c = base[q].mean(1)
+    use = (q.max(1) > 0) & (c[:, 2] > z0) & (c[:, 2] < z1) & (np.abs(c[:, 0]) > 14) & (np.ptp(t[q], 1) < 90)
+    M = face.sk.surf(t[q].mean(1), p[q].mean(1)); a, b = ((base[q[:, i]] + base[q[:, j]]) / 2 for i, j in ((0, 2), (1, 3)))
+    first = np.linalg.norm(a - M, axis=1) <= np.linalg.norm(b - M, axis=1)
+    for f, u, k, d in zip(F, UV, use, first):
+        for i in (((0, 1, 2), (0, 2, 3)) if d else ((0, 1, 3), (1, 2, 3))) if k else (range(len(f)),): out.append(tuple(f[j] for j in i)); uvs.append([u[j] for j in i])
+    return out, uvs
+
+
 def brow_mesh(face, e, side):
     n = 20
     c = spline(BROW, n)
@@ -121,8 +133,8 @@ def build(face):
     F, UV = [], []
     vn = np.linspace(.20, .0, R - nr + 1)
     u_all = np.vstack([u, np.tile(face.uv_of(face.th0, 0)[0], (R - nr, 1))])
-    # 首の付け根では方位が円環へずれているので元の列方位を使う
-    u_all[nr - 4:nr] = face.uv_of(face.th0, 0)[0]
+    # 首と共有する最後の列だけ、首の絵の並び（元の列方位）に合わせる。手前の列まで合わせると、あごの影がずれて段になる
+    u_all[nr - 1] = face.uv_of(face.th0, 0)[0]
     v_all = np.vstack([v, np.tile(vn[1:, None], (1, nc))])
     face.uv_grid = (u_all, v_all, G)
     idx = np.arange(R * nc).reshape(R, nc)
@@ -140,7 +152,7 @@ def build(face):
     base = G.reshape(-1, 3)
     H = parts["Suiren_Head"]
     keysV = {k: np.vstack([s[0].reshape(-1, 3), neck.reshape(-1, 3)]) * MM for k, s in sol.items() if k}
-    col = np.ones((len(base), 3)); F, UV = split_folds(F, UV, base, [k / MM for k in keysV.values()])
+    col = np.ones((len(base), 3)); F, UV = split_jaw(F, UV, base, th, ph, face); F, UV = split_folds(F, UV, base, [k / MM for k in keysV.values()])
     H.add(base * MM, F, uv=UV, color=col, keys=keysV, tag="skin")
     # 穴の縁から内側への壁
     for name, (up, lo) in face.peri.items():
@@ -179,7 +191,6 @@ def build(face):
         cc = np.vstack([c0, c1, c1] if name != "mouth" else [c0, c1, np.tile(srgb("#4a151a"), (n, 1)), np.tile(srgb("#561a1d"), (n, 1)), np.tile(srgb("#5c1e20"), (n, 1))])
         ks = {k: ring(s[0]).reshape(-1, 3) * MM for k, s in sol.items() if k}
         H.add(W.reshape(-1, 3) * MM, fw, uv=np.tile([[.001, .999]], (rn * n, 1)), color=cc, keys=ks, tag=f"wall_{name}", mat=2 if name == "mouth" else 1)
-    for k, d in view_fields(H.V / MM).items(): H.keys[k] = d * MM        # 顔の向きごとの、輪郭の小さな補正
     H.N = None
     ow = np.ones(len(H.V)); ow[len(base):] = 0
     for up, lo in face.peri.values():
@@ -301,7 +312,7 @@ def texels(face, s):
 def facing_up(P):
     """面の向きの上下成分。下を向いた面で -1"""
     N_ = np.cross(np.gradient(P, axis=1), np.gradient(P, axis=0)); N_ /= np.linalg.norm(N_, axis=-1, keepdims=True) + 1e-9
-    return N_[..., 2] * np.where((N_ * (P - [0, 20, 1530])).sum(-1) < 0, -1, 1)
+    return N_[..., 2] * np.sign(np.median((N_ * (P - [0, 20, 1530])).sum(-1)))                       # 表裏は絵の全体で 1 つ。点ごとに決めると、あごの裏のへこんだ所で反転する
 
 
 def paint_lift(face, out, size=1024):
@@ -315,10 +326,9 @@ def paint_lift(face, out, size=1024):
     耳の側とあごの裏へ向かって黒くすることで、影の境目が輪郭に沿ったなめらかな線になる。
     """
     P, ns, th = texels(face, size); x, y, z = P[..., 0], P[..., 1], P[..., 2]
-    jaw = 1447 + (y + 66) * .72                                                      # あごの線の高さ
     lo = smoothstep(1540, 1505, z); e = 88 + 26 * lo                                 # 頬の横は、耳の下まで影を乗せない（設定画の斜め顔と同じ。三角の影が出ると頬がこけて見える）
     m = smoothstep(e, e - 34 * FP.lift_w, np.abs(th)) * smoothstep(1650, 1612, z)
-    m = m * (1 - .55 * smoothstep(-.42, -.88, facing_up(P)) * smoothstep(9, -1, z - jaw)) * ~ns
+    m = m * (1 - .85 * smoothstep(-1.5, 3.5, jaw_dist(y, z)) * smoothstep(1522, 1504, z)) * ~ns                      # あごの線の後ろには影が付く
     from scipy.ndimage import gaussian_filter
     m = gaussian_filter(m, size * .012, mode="nearest"); m[ns] = 0
     ax = np.abs(x); g = smoothstep(1462, 1500, z) * smoothstep(1546, 1518, z) * smoothstep(12, 44, ax) * smoothstep(46, 6, y) * ~ns
@@ -396,14 +406,15 @@ def paint_face(face, out, size=2048):
     c.mix("#d9968a", .36 * FP.fringe * scalp)
     # 顎の裏: 下を向いた面は首と同じ影の色へつなぐ
     nz = facing_up(P)
-    c.mix("#dba292", .50 * (~ns) * smoothstep(-.50, -.86, nz) * smoothstep(1500, 1480, z) * smoothstep(-74, -56, y))
-    jl = z - (1475.4 + .47 * y)                                                 # 顎の線と首の付け根の間
-    c.mix("#c98878", .80 * (~ns) * smoothstep(1.0, -6.5, jl) * smoothstep(40, 15, y) * smoothstep(-52, -40, y))
+    c.mix("#dba292", .50 * (~ns) * smoothstep(-.50, -.86, nz) * smoothstep(1500, 1480, z) * smoothstep(-74, -56, y) * lerp(1, smoothstep(4, -2, jaw_dist(y, z)), smoothstep(-52, -40, y)))
+    # あごの線の後ろは、首と同じ影の色にする。線の所で色が切り替わるので、斜めから見ても顔と首が分かれて見える
+    under = (~ns) * smoothstep(-.6, 2.6, jaw_dist(y, z)) * smoothstep(1518, 1500, z) * smoothstep(-52, -40, y)
+    c.mix("#c98878", .80 * under * lerp(1, .82, smoothstep(4, 20, jaw_dist(y, z))))
     # 首: 顎の落ち影
     neck = ns.astype(float)
     shade = 1404 + .016 * x ** 2 + .12 * x
-    c.mix("#cb8e82", .72 * lerp(.42, 1.0, smoothstep(1398, 1444, z)) * neck * smoothstep(-9, 9, z - shade) * smoothstep(40, 15, y))
-    c.mix("#cf9384", .55 * neck * smoothstep(20, 60, y) * smoothstep(1395, 1420, z))
+    c.mix("#cb8e82", .72 * lerp(.42, 1.0, smoothstep(1398, 1444, z)) * neck * smoothstep(-9, 9, z - shade) * lerp(smoothstep(40, 15, y), 1, smoothstep(1430, 1468, z)))      # 付け根では、頭の側の色とつながる
+    c.mix("#cf9384", .55 * neck * smoothstep(20, 60, y) * smoothstep(1395, 1420, z) * smoothstep(1468, 1430, z))
     c.mix("#e3ad9d", .55 * stroke(ax, z, [(6, 1358), (16, 1354), (40, 1352), (70, 1357)], [2.0, 3.0, 2.4, 1.0], 1.8) * smoothstep(10, -10, y))
     c.mix("#e3ad9d", .5 * blob(x, z, 0, 1356, 5.5, 6) * smoothstep(10, -10, y) * ns)
     # ここまでは元の肌色を基準に描いてある。肌色との比に直して、赤みを抑えてから睡蓮の肌色を掛ける
