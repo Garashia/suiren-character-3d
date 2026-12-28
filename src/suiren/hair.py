@@ -2,7 +2,7 @@
 
 1. 正面・斜めの 3 枚から、髪全体の外形（シェル）を起こす。左右で形が違う（本人の右側が大きくふくらむ）
 2. 絵の上でなぞった毛束を、その絵を描いた向きの光線でシェルへ載せる。絵の画素がそのまま束の模様になる
-3. 絵の無い横と後ろは、分け目から流した束を並べ、斜めの絵の線と色を写して描く（hair_side.py）
+3. 絵の無い横と後ろは、つむじから流した束を並べ、斜めの絵の線と色を写して描く（hair_side.py）
 束の形も絵も 1 組だけで、見る向きによる入れ替えはしない。どこから見ても同じ髪が、そのまま回って見える
 座標は頭の単位（mm、あご先 1447）。x は本人の左が正、前が -y。
 """
@@ -79,11 +79,13 @@ L = [
     ([(990, 512), (1030, 516), (1062, 562), (1084, 610), (1094, 648), (1084, 684), (1074, 700)], 24, (.97, .95), 1), ([(1048, 612), (1044, 680), (1029, 727), (1008, 768)], 14, (1.0, .35), 3),
     ([(1044, 640), (1036, 685), (1011, 705)], 9, (1.0, .6), 3), ([(1048, 660), (1040, 700), (1013, 716)], 8, (1.0, .55), 3),
 ]
-FLY = {"F": [([(646, 495), (634, 466), (605, 454.6), (560, 463), (505, 492), (470, 538), (451, 580), (449, 605), (458, 618)], 1.0), ([(648, 490), (650, 472), (636, 456), (608, 454), (570, 464), (530, 485)], .8), ([(648, 495), (661, 483), (692, 500), (717, 536), (738, 578), (743, 610)], .9),
-             ([(650, 500), (700, 512), (727, 556), (746, 612), (750, 642), (740, 668)], .9)],
-       "R": [([(272, 498), (215, 462), (150, 478), (100, 520), (74, 565), (58, 606), (69, 628)], .9)],        "L": [([(996, 498), (1050, 472), (1100, 505), (1135, 560), (1148, 610), (1138, 648)], .9)]}
+FLY = {"F": [([(646, 495), (634, 466), (605, 454.6), (560, 463), (505, 492), (470, 538), (451, 580), (449, 605), (458, 618)], 1.0), ([(648, 495), (661, 483), (692, 500), (717, 536), (738, 578), (743, 610)], .9),
+             ([(650, 500), (700, 512), (727, 556), (746, 612), (750, 642), (740, 668)], .9)]}
 
 
+# 付け根につむじからの束をかぶせる前髪: (絵, 束の番号, 色, 幅, 前髪の束のどこから・どこまで重ねるか, 浮かせる量)
+FRINGE = [("R", 4, "purple", 36, .34, .62, 5.2), ("R", 5, "purple", 30, .30, .54, 3.0), ("F", 0, "purple", 36, .34, .62, 3.6), ("F", 1, "purple", 30, .30, .54, 4.2), ("F", 4, "purple", 26, .30, .52, 4.8), ("F", 7, "purple", 18, .28, .46, 5.4), ("F", 10, "purple", 13, .24, .44, 6.0),
+          ("F", 13, "cream", 16, .24, .44, 5.1), ("F", 14, "cream", 20, .26, .44, 4.5), ("F", 15, "cream", 24, .28, .50, 3.9), ("L", 0, "cream", 26, .32, .56, 3.3), ("L", 1, "cream", 24, .34, .60, 2.9), ("L", 6, "cream", 26, .36, .62, 5.2), ("L", 2, "cream", 26, .40, .66, 5.8)]
 _MASK = {}
 
 
@@ -191,7 +193,7 @@ INSET = {"F14": .16, "F15": .20}                              # 頬に垂れる�
 
 class Hair:
     def __init__(self, sk):
-        self.sh = Shell(sk); self.mesh = Mesh("Suiren_Hair"); self.attr = {k: [] for k in ("t", "bias")}; self.N = []; self.rng = np.random.default_rng(20261228); self.names = []; self._hang = {}; self.side = Sides(self.sh)
+        self.sh = Shell(sk); self.mesh = Mesh("Suiren_Hair"); self.attr = {k: [] for k in ("t", "bias")}; self.N = []; self.rng = np.random.default_rng(20261228); self.names = []; self._hang = {}; self.side = Sides(self.sh, self.fringe())
 
     def put(self, P, W, tex, name, layer=2, seg=18, thick=.2, tip=0.0, hook=0.0, shade=1.0, root=.35, peak=.42, power=.72):
         P = resample(P, 60); P = resample(gaussian_filter1d(P, 2.0, axis=0, mode="nearest"), seg); N = self.sh.normal(P); t = np.linspace(0, 1, seg)
@@ -219,11 +221,18 @@ class Hair:
         """横と後ろの束を、薄いレンズ形の立体にして並べる。重なりの順が見る向きで入れ替わらないよう、浮かせる量を手前への寄せ（bias）にも使う"""
         img, box = self.side.tiles(AW - 8, AH - TY); self.tile = img; n = self.side.n
         for k, ((V, t, s, hw, Nn), (x, y, w, h)) in enumerate(zip(self.side.rib, box)):
-            W, lift = self.side.L[k][1], self.side.L[k][4]; r = self.rows(V.reshape(n, 9, 3)[:, 4], 24 if W > 14 else 18); c = [0, 2, 4, 6, 8] if W > 14 else [0, 4, 8]; g = V.reshape(n, 9, 3)[np.ix_(r, c)]; q = Nn.reshape(n, 9, 3)[r, 4]; hh = hw.reshape(n, 9)[r, 4]; m = len(c) + 1; a = len(r)
+            W, lift = self.side.L[k][1], self.side.L[k][4]; r = self.rows(V.reshape(n, 9, 3)[:, 4], 32 if W > 14 else 24); c = [0, 2, 4, 6, 8] if W > 14 else [0, 4, 8]; g = V.reshape(n, 9, 3)[np.ix_(r, c)]; q = Nn.reshape(n, 9, 3)[r, 4]; hh = hw.reshape(n, 9)[r, 4]; m = len(c) + 1; a = len(r)
             ring = np.concatenate([g, (g[:, len(c) // 2] - q * np.minimum(hh * .22 + .5, 2.2)[:, None])[:, None]], 1).reshape(-1, 3); F_ = grid_faces(a, m, wrap=True) + [tuple(range(m))[::-1], tuple(range((a - 1) * m, a * m))]; nn = vertex_normals(ring, F_); mid = (a // 2) * m + len(c) // 2
             if (nn[mid] * q[a // 2]).sum() < 0: F_ = [f[::-1] for f in F_]; nn = -nn
             un = np.tile(np.append(np.zeros(len(c)), 1.0), a); ss = np.tile(np.append(np.array(c) / 4 - 1, 0), a); tt = np.repeat(r / (n - 1), m); sn = unit(nn * .45 + self.sh.normal(ring) * .75); sn[un > .5] = nn[un > .5]; self.N.append(sn)
-            self.mesh.add(ring * MM, F_, uv=np.stack([(4 + x + (ss * .5 + .5) * w) / AW, 1 - (TY + y + tt * h) / AH], 1), color=np.column_stack([np.repeat(lerp(1, .8, un)[:, None], 3, 1), lerp(1.0, .35, smoothstep(.7, 1, tt))])); self.attr["t"].append(tt); self.attr["bias"].append(np.full(len(ring), (lift - 4.0) * 1.5)); self.names.append((f"side{k}", len(ring)))
+            self.mesh.add(ring * MM, F_, uv=np.stack([(4 + x + (ss * .5 + .5) * w) / AW, 1 - (TY + y + tt * h) / AH], 1), color=np.column_stack([np.repeat(lerp(1, .8, un)[:, None], 3, 1), lerp(1.0, .35, smoothstep(.7, 1, tt))])); self.attr["t"].append(tt); self.attr["bias"].append(np.full(len(ring), self.side.L[k][8])); self.names.append((f"side{k}", len(ring)))
+
+    def fringe(self):
+        """つむじから来る束をかぶせる、前髪の束の中心線"""
+        o = []
+        for v, i, *k in FRINGE:
+            pts, _, _, layer = globals()[v][i]; o.append((self.on_hang(v, spline(px2uz(v, pts), 48)) + axes(v)[1] * (1.3 * (layer - 2) + .3 * (i % 3)), *k))
+        return o
 
     def traced(self, v, items):
         for i, (pts, W, (q0, q1), layer) in items:
@@ -237,11 +246,12 @@ class Hair:
 
     def build(self):
         self.dome = self.spread(); self.ribbons(); 
-        for v, a, no in (("R", R, (0, 1, 2, 3)), ("L", L, (2, 5, 6)), ("F", F, (19,))):                                         # 後ろへ流れる束は、横と後ろの束に任せる
+        for v, a, no in (("R", R, (0, 1, 2, 3)), ("L", L, (2, 3, 4, 5, 6)), ("F", F, (19,))):                                         # 後ろへ流れる束は、横と後ろの束に任せる
             self.traced(v, [q for q in enumerate(a) if q[0] not in no])
         for v, items in FLY.items():
             for pts, d in items:
-                uz = spline(px2uz(v, pts), 26); P = self.sh.cast(v, uz, 1.03); P = gaussian_filter1d(resample(P, 60), 5, axis=0, mode="nearest"); self.put(P, 2.2 * d, "purple" if px2uz(v, pts[-1])[0] < 0 else "cream", "fly" + v, layer=4, seg=32, thick=.35, root=.5, peak=.3)
+                uz = spline(px2uz(v, pts), 26); P = self.sh.cast(v, uz, 1.03); P = gaussian_filter1d(resample(P, 60), 5, axis=0, mode="nearest"); P = self.sh.flow.root(P[30:], q=1.02)[0];          # 上半分は、ほかの束と同じ流れに乗せる
+                self.put(P, 2.2 * d, "purple" if px2uz(v, pts[-1])[0] < 0 else "cream", "fly" + v, layer=4, seg=32, thick=.35, root=.5, peak=.3)
         m = self.mesh; m.V = self.follow(m.V / MM) * MM; m.N = np.vstack(self.N); m.attr = {k: np.concatenate(v) for k, v in self.attr.items()}; m.names = self.names
         return dict(Suiren_Hair=m, Suiren_HairPlate=self.plate(), Suiren_HairCap=self.cap())
 
