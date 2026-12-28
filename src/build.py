@@ -90,8 +90,8 @@ def main():
     if BN:                                                       # 重みを決めてから、体格を整える（骨も同じ式で動かす）
         from suiren import figure
         from suiren.tailor import SHIFT
-        for n, m in un.items(): figure.dress(m, .6 if n != "Suiren_Hands" else 1.0, SHIFT)
-        figure.dress(parts["Suiren_Head"], 1.0, 0, True); BN = figure.move_bones(BN, SHIFT); log("体格")
+        for n, m in un.items(): figure.dress(m, .6 if n != "Suiren_Hands" else 1.0, SHIFT, bust=1.0 if n != "Suiren_Hands" else 0.0)
+        figure.dress(parts["Suiren_Head"], 1.0, 0, True, bust=0.0); BN = figure.move_bones(BN, SHIFT); log("体格")
     mats = dict(Suiren_Head=[M("SU_Skin", "face.png"), M("SU_LidWall"), M("SU_Mouth")], Suiren_Brows=M("SU_Brow"), Suiren_Mouth=M("SU_Mouth"), Suiren_MouthLine=M("SU_Lash"), Suiren_Ears=M("SU_Ear", "ear.png"))
     for n, m in parts.items():
         put(m, mats.get(n) or M("SU_Eyes", "eyes.png"), "Head")

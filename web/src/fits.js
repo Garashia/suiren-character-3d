@@ -15,6 +15,15 @@ export const FITS = {
   suit: { label: '三つ揃い', colors: { 濃紺: { main: ['#2c3450', '#6f7ba0'], accent: ['#6b2f45', '#c79aa6'], lining: ['#5a4a72', '#5a4a72'] }, 墨: { main: ['#37353b', '#77747e'], accent: ['#3b4468', '#a9b2d6'], lining: ['#6a3042', '#6a3042'] }, 銀鼠: { main: ['#a9a6b2', '#dcdae2'], accent: ['#4a3f66', '#a79bc9'], lining: ['#5b5470', '#5b5470'], leather: ['#4a3029', '#4a3029'] } } },
   tails: { label: '燕尾服', colors: { 黒: { main: ['#28262d', '#5d5a68'], sub: ['#f3efee', '#ddd6da'], satin: ['#302d37', '#5d5a68'] }, 夜空: { main: ['#232b48', '#4f5b86'], sub: ['#eceaf0', '#d3cfdc'], satin: ['#1c2138', '#4f5b86'], metal: ['#c9ccd6', '#ffffff'] }, 白: { main: ['#e9e4e6', '#cfc7d2'], sub: ['#cfc3dd', '#b6a7c9'], satin: ['#d9d0dd', '#cfc7d2'], lining: ['#8f80a8', '#8f80a8'], leather: ['#d9d3d6', '#d9d3d6'], sole: ['#8b7f86', '#8b7f86'] } } },
   swim: { label: '水着', look: { main: [0, .12], accent: [.22, .08] }, colors: { 黒銀: { chip: '#d6d9e6', main: ['#23222b', '#d6d9e6'], accent: ['#2a2833', '#c9ccda'], leather: ['#201e25', '#201e25'], metal: ['#c6cad8', '#ffffff'] }, 深藍: { chip: '#c3d6ee', main: ['#1d2a4c', '#c3d6ee'], accent: ['#24335c', '#bcd0ea'], leather: ['#1b2036', '#1b2036'], metal: ['#c9d2e2', '#ffffff'] }, 紫紺: { chip: '#dcd3f0', main: ['#372c58', '#dcd3f0'], accent: ['#2a2833', '#b9add8'], leather: ['#231f30', '#231f30'], metal: ['#cfc9de', '#ffffff'] }, 白銀: { chip: '#4a4468', main: ['#eceaf0', '#4a4468'], accent: ['#e4e1ec', '#8f8ab0'], leather: ['#d9d5e0', '#d9d5e0'], metal: ['#b9bdce', '#ffffff'], sole: ['#a5a1b0', '#a5a1b0'] } } },
+  regalia: {
+    label: '礼装',
+    look: { main: [.20, .12], sub: [.18, .09], shirt: [.46, .18], accent: [.22, .12], lining: [.16, .08], leather: [.62, .18], metal: [.92, .22], satin: [.95, .36], sole: [.12, .06], skin: [0, 0] },
+    colors: {
+      黒金: { chip: '#d8b26a', main: ['#1d1a24', '#d4ae62'], sub: ['#ece6e1', '#caa15b'], shirt: ['#1a1822', '#dcb468'], accent: ['#601830', '#aa7c52'], lining: ['#3b3352', '#a89ac8'], leather: ['#18161e', '#cfa862'], metal: ['#d8b26a', '#fff0c4'], satin: ['#2b2c72', '#a8b4ff'], sole: ['#141218', '#141218'] },
+      白金: { chip: '#d4ad64', main: ['#ebe6ea', '#c79f54'], sub: ['#201c28', '#d8b26a'], shirt: ['#201d28', '#d8b26a'], accent: ['#6b1a34', '#c9a05d'], lining: ['#483a62', '#bdb0dc'], leather: ['#24202c', '#cfa862'], metal: ['#d8b26a', '#fff0c4'], satin: ['#2b2c72', '#a8b4ff'], sole: ['#231f2a', '#231f2a'] },
+      深紅: { chip: '#e0be7c', main: ['#4a1526', '#dab468'], sub: ['#ece6e2', '#c8a15d'], shirt: ['#1b1720', '#dab468'], accent: ['#1d1824', '#c79f58'], lining: ['#382848', '#b6a4d2'], leather: ['#19161d', '#cfa862'], metal: ['#deb972', '#fff2cc'], satin: ['#352b76', '#b8b2ff'], sole: ['#151218', '#151218'] },
+    },
+  },
 };
 // 色見本（ボタンに出す色）: 表地と、差し色
 export const chip = (c) => [c.main[0], c.chip || (c.satin || c.sub || c.accent || c.main)[0]];
