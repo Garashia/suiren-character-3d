@@ -12,7 +12,7 @@ export class Volume {
   // 光は、体に対して決まった向きと、見る人の左上からの向きの中間に置く。どこから見ても明るい側と暗い側ができる
   render(cam) {
     const { renderer, scene, rt } = this; scene.updateMatrixWorld(); cam.updateMatrixWorld();
-    cam.matrixWorld.extractBasis(R, U, F); K.copy(R).multiplyScalar(A.x).addScaledVector(U, A.y).addScaledVector(F, A.z).lerp(A, .55).normalize(); light.uKey.value.copy(K);
+    cam.matrixWorld.extractBasis(R, U, F); K.copy(R).multiplyScalar(A.x).addScaledVector(U, A.y).addScaledVector(F, A.z).lerp(A, .55).normalize(); light.uKey.value.copy(K); light.uBack.value.copy(R).multiplyScalar(.70).addScaledVector(U, .50).addScaledVector(F, -.50).normalize();
     if (this.head) light.uHead.value.copy(this.head.matrixWorld).multiply(light.uHeadInv.value.copy(this.rest).invert()); light.uHeadInv.value.copy(light.uHead.value).invert();
     C.set(0, 1.63, 0).applyMatrix4(light.uHead.value); light.uMid.value = P.copy(C).sub(cam.position).dot(F) * -1; light.uFwd.value.copy(F).negate();
     renderer.getDrawingBufferSize(sz); const w = Math.max(4, Math.round(sz.x * this.scale)), h = Math.max(4, Math.round(sz.y * this.scale)); if (rt.width !== w || rt.height !== h) rt.setSize(w, h);

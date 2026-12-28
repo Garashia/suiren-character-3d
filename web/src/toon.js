@@ -2,10 +2,10 @@
 import * as THREE from 'three';
 
 export const light = { uKey: { value: new THREE.Vector3(-.5, .6, .6).normalize() }, uKeyS: { value: new THREE.Vector2(-.5, .6) }, uHead: { value: new THREE.Matrix4() }, uHeadInv: { value: new THREE.Matrix4() }, uFwd: { value: new THREE.Vector3(0, 0, -1) }, uMid: { value: 1 }, uUv: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uHairD: { value: null }, uPass: { value: 0 }, uVol: { value: 1 },
-  uGaze: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2(0, 0) }, uDull: { value: 0 }, uLight: { value: new THREE.Vector3(-0.35, 0.62, 0.70).normalize() }, uPix: { value: 0.001 }, uLine: { value: 1 }, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) } };
+  uBack: { value: new THREE.Vector3(.7, .5, -.5).normalize() }, uShine: { value: 1 }, uGaze: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2(0, 0) }, uDull: { value: 0 }, uLight: { value: new THREE.Vector3(-0.35, 0.62, 0.70).normalize() }, uPix: { value: 0.001 }, uLine: { value: 1 }, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) } };
 
-// 材質ごとの設定。shade: 影に掛ける色、thr/soft: 影の境目、line: 輪郭線 (mm) と色、hl: 光沢
-const D = { color: [1, 1, 1], shade: [.80, .76, .84], thr: .02, soft: .16, rim: 0, spec: 0, specP: 40, line: .9, lineC: '#2b2733', double: false, lift: 0 };
+// 材質ごとの設定。shade: 影に掛ける色、thr/soft: 影の境目、line: 輪郭線 (mm) と色、back: 後ろから差す暖かい縁の光、sheen: 布のつや（どちらも肌には掛けない）
+const D = { color: [1, 1, 1], shade: [.80, .76, .84], thr: .02, soft: .16, rim: 0, spec: 0, specP: 40, back: 0, sheen: 0, line: .9, lineC: '#2b2733', double: false, lift: 0 };
 export const STYLE = {
   SU_Skin: { shade: [.912, .852, .860], thr: -.18, soft: .22, line: .9, lineC: '#4a363c', liftTex: true, vol: 'FACE' },
   SU_SkinBody: { shade: [.88, .81, .82], thr: -.08, soft: .22, line: .8, lineC: '#4a363c' },
@@ -13,19 +13,19 @@ export const STYLE = {
   SU_LidWall: { shade: [1, 1, 1], line: 0, double: true }, SU_Lash: { shade: [1, 1, 1], line: 0, double: true }, SU_Brow: { shade: [1, 1, 1], line: 0, double: true },
   SU_Eyes: { line: 0 }, SU_Mouth: { shade: [1, 1, 1], line: 0, double: true },
   SU_Ear: { shade: [.912, .852, .860], thr: -.18, soft: .22, line: .7, lineC: '#4a363c', vol: 'FACE' },
-  SU_Hair: { vol: 'HAIR', shade: [.93, .92, .96], thr: -.12, soft: .14, line: .45, lineC: '#4d4657', cut: true, bias: true, double: true },
-  SU_HairPlate: { vol: 'HAIR', shade: [.90, .89, .94], thr: -.10, soft: .14, line: .5, lineC: '#4d4657', cut: true, bias: true, double: true },
+  SU_Hair: { back: .60, vol: 'HAIR', shade: [.93, .92, .96], thr: -.12, soft: .14, line: .45, lineC: '#4d4657', cut: true, bias: true, double: true },
+  SU_HairPlate: { back: .60, vol: 'HAIR', shade: [.90, .89, .94], thr: -.10, soft: .14, line: .5, lineC: '#4d4657', cut: true, bias: true, double: true },
   SU_HairCap: { shade: [.8, .78, .86], line: 0, double: true },
-  SU_Cloth: { shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
-  SU_ClothB: { shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
+  SU_Cloth: { back: .62, sheen: .15, shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
+  SU_ClothB: { back: .62, sheen: .15, shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
   SU_Coat: { shade: [.70, .68, .78], thr: -.05, soft: .22, line: 1.0, lineC: '#15131b', rim: .10 },
-  SU_Fit: { shade: [1, 1, 1], thr: -.12, soft: .20, line: .9, lineC: '#1f1b24', pal: true },
+  SU_Fit: { back: .46, sheen: .08, shade: [1, 1, 1], thr: -.12, soft: .20, line: .9, lineC: '#1f1b24', pal: true },
   SU_Lining: { shade: [.78, .74, .78], thr: 0, soft: .25, line: .8, lineC: '#3a3138', double: true },
   SU_Pants: { shade: [.72, .70, .80], thr: -.05, soft: .25, line: 1.0, lineC: '#121017', rim: .08 },
   SU_Boot: { shade: [.70, .68, .78], thr: 0, soft: .2, line: 1.0, lineC: '#0e0c13', rim: .14, spec: .30, specP: 24 },
   SU_Shirt: { shade: [.84, .80, .84], thr: .0, soft: .2, line: .8, lineC: '#54464a' },
-  SU_Gold: { shade: [.70, .60, .56], thr: .10, soft: .16, spec: .16, specP: 14, line: .6, lineC: '#4a3222' },
-  SU_Gem: { shade: [.6, .6, .8], thr: .2, soft: .2, line: .5, lineC: '#1a1530', spec: .9, specP: 30 },
+  SU_Gold: { back: .55, shade: [.70, .60, .56], thr: .10, soft: .16, spec: .16, specP: 14, line: .6, lineC: '#4a3222' },
+  SU_Gem: { back: .35, shade: [.6, .6, .8], thr: .2, soft: .2, line: .5, lineC: '#1a1530', spec: .9, specP: 30 },
   SU_Cape: { shade: [.72, .68, .80], thr: -.05, soft: .25, line: .9, lineC: '#15131b', double: true, rim: .10 },
 };
 
@@ -76,6 +76,9 @@ void main() {
 
 const FRAG = /* glsl */`
 uniform vec3 uColor, uShade, uLight, uSun, uAmb; uniform float uThr, uSoft, uRim, uSpec, uSpecP;
+#ifdef SHINE
+uniform vec3 uBack; uniform float uShine, uBackK, uSheen;
+#endif
 varying vec2 vUv0; varying vec3 vN, vP, vC; varying float vA;
 #ifdef HAS_MAP
 uniform sampler2D map;
@@ -155,6 +158,28 @@ void main() {
   c += lk.x * (t.b * (0.25 + 0.75 * lit) + 0.45 * smoothstep(0.35, 0.8, pow(max(dot(N, H), 0.0), 22.0))) * (0.22 + 0.55 * c); c += lk.y * smoothstep(0.55, 0.95, 1.0 - abs(dot(N, V))) * vec3(0.75, 0.72, 0.9);
   #endif
   c += uRim * smoothstep(0.55, 0.95, 1.0 - abs(dot(N, V))) * vec3(0.75, 0.72, 0.9);
+  #ifdef SHINE
+  { vec3 M = N; float k = uBackK, sn = uSheen;
+    #ifdef HAIR
+    M = normalize(mix(N, e, 0.85));                                  // 髪は束ごとではなく、頭の丸みで光らせる
+    float lm = dot(t.rgb, vec3(0.3, 0.59, 0.11)), up = dot(e, normalize(uHead[1].xyz + V * 0.45)) + (lm - 0.72) * 0.16;      // つやの帯。頭のまわりを一周し、髪の線の濃淡でぎざぎざになる
+    c += (1.0 - c) * uShine * 0.46 * smoothstep(0.785, 0.825, up) * smoothstep(0.905, 0.865, up) * smoothstep(0.45, 0.72, lm) * smoothstep(0.15, 0.75, dot(e, V)) * (0.35 + 0.65 * smoothstep(-0.1, 0.7, dot(e, uKey)));
+    #endif
+    #ifdef PAL
+    k *= id == 9 ? 0.0 : 0.65 + 1.2 * lk.x; sn *= id == 9 ? 0.0 : 0.6 + 3.0 * lk.x;
+    #endif
+    #ifdef METAL
+    float ry = reflect(-V, N).y; c *= mix(1.0, mix(0.84, 1.16, smoothstep(-0.35, 0.65, ry)), uShine); c += uShine * smoothstep(0.80, 0.97, dot(N, normalize(uLight + V))) * vec3(0.30, 0.26, 0.17);      // 上は空、下は床を映す
+    #endif
+    #ifdef GEM
+    c += uShine * vec3(0.16, 0.20, 0.52) * smoothstep(0.1, 0.9, dot(N, normalize(V - uLight * 0.9)));      // 光の抜ける側が明るい
+    #endif
+    #ifdef GOLDTEX
+    float au = smoothstep(0.10, 0.26, c.r - c.b) * smoothstep(0.30, 0.55, c.r); c += uShine * au * pow(max(dot(N, normalize(uLight + V)), 0.0), 9.0) * vec3(0.26, 0.21, 0.12); sn *= 1.0 - au;      // 金の刺繍
+    #endif
+    float gl = pow(max(dot(N, normalize(uLight * 0.9 + V)), 0.0), 16.0); c += uShine * sn * gl * vec3(0.92, 0.90, 1.05) * (1.0 - 0.7 * c);
+    float ed = 1.0 - abs(dot(M, V)), bk = smoothstep(0.48, 0.82, ed) * smoothstep(0.10, 0.60, dot(M, uBack)); c += uShine * k * bk * vec3(1.0, 0.80, 0.60) * (1.0 - 0.55 * c); }
+  #endif
   c *= mix(uAmb, uSun, lit);
   #ifdef CUT
   gl_FragColor = vec4(c, cov);
@@ -211,8 +236,9 @@ export function toon(name, map, lift) {
   if (map) { map.colorSpace = THREE.NoColorSpace; map.anisotropy = 8; map.needsUpdate = true; defines.HAS_MAP = ''; }
   if (lift) { lift.colorSpace = THREE.NoColorSpace; lift.needsUpdate = true; defines.HAS_LIFT = ''; }
   if (s.vol) { defines.VOLUME = ''; defines[s.vol] = ''; } if (s.cut) defines.CUT = ''; if (s.bias) defines.BIAS = ''; if (s.pal) defines.PAL = ''; if (name === 'SU_Mouth') defines.DEEP = '';
+  if (s.back) defines.SHINE = ''; if (name === 'SU_Gold') defines.METAL = ''; if (name === 'SU_Gem') defines.GEM = ''; if (/^SU_Cloth/.test(name)) defines.GOLDTEX = '';
   const m = new THREE.ShaderMaterial({ name, vertexShader: VERT, fragmentShader: FRAG, defines, alphaToCoverage: !!s.cut, ...(s.cut && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }), side: s.double ? THREE.DoubleSide : THREE.FrontSide, vertexColors: true,
-    uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null }, ...(s.pal && Object.fromEntries(['uPal', 'uPat', 'uPsh', 'uPlk'].map((k) => [k, { value: [] }]))) } });
+    uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, uBackK: { value: s.back }, uSheen: { value: s.sheen }, map: { value: map || null }, uLift: { value: lift || null }, ...(s.pal && Object.fromEntries(['uPal', 'uPat', 'uPsh', 'uPlk'].map((k) => [k, { value: [] }]))) } });
   m.userData.style = s; return m;
 }
 export function outline(name, map) {
