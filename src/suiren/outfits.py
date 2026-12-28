@@ -1,4 +1,4 @@
-"""睡蓮の私服。落ち着いた大人の服。水着のほかは肌を出さない。仕立ての道具は tailor.py"""
+"""睡蓮の私服。落ち着いた大人の服。仕立ての道具は tailor.py"""
 import numpy as np
 from .core import *
 from .tailor import *
@@ -348,13 +348,13 @@ def smoking(o):
     return dict(F=F)
 
 
-# ---- 素肌（水着で見える腕と脚）
+# ---- 腕と脚（半袖や水着のように、布で隠れない服で使う）
 BARE = [(955, 70, 67, -81, 90, 2.15), (880, 70, 69, -83, 93, 2.1), (800, 71, 65, -77, 88, 2.1), (720, 72, 60, -67, 81, 2.1), (640, 73, 54, -59, 72, 2.1), (565, 73.5, 47.5, -53, 60, 2.1), (520, 74, 45, -51, 53, 2.1), (480, 74, 43.5, -47, 51, 2.1), (440, 74.5, 44, -39, 59, 2.05), (390, 75.5, 47.5, -33, 70, 2.0), (345, 76, 47, -31, 73, 2.0), (290, 75.5, 41, -28, 68, 2.0), (230, 74.5, 32.5, -25, 59, 2.0), (175, 73.5, 28, -23, 54, 2.0), (138, 73, 26.5, -24, 54, 2.05), (112, 73, 27, -30, 59, 2.1), (94, 73, 28.5, -50, 70, 2.1), (80, 73, 32, -77.5, 78.5, 2.1), (66, 73, 34.5, -101, 81.5, 2.15), (44, 73, 37, -133, 84, 2.15)]
 ARMW = [(240, -1), (330, .5), (400, 0), (470, -3), (510, -4), (560, -1.5), (620, -3.5), (660, -6.5), (686, -7.0), (691, -9.5)]; ARMD = [(240, -4), (330, -1.5), (400, -2.5), (470, -5), (510, -5), (560, -2), (620, -6.5), (660, -9.5), (686, -9.0), (691, -11.5)]          # 二の腕からひじ、手首へ細くする。最後は手の部品の中へ入れる
 
 
 def bare_arms(o, S, band="metal"):
-    """肩から手首までの素肌。手首の先は手の部品へつながるので、手首の飾りで継ぎ目を覆う"""
+    """肩から手首までの腕。手首の先は手の部品へつながるので、手首の飾りで継ぎ目を覆う"""
     B = torso(NAPE(-8.5))
     for s in (1, -1):
         A = Arm(s, ARMW, ARMD); py = np.linspace(Arm.TOP, 691, 66); t = -PI / 2 + 2 * PI * np.linspace(0, 1, 41); sh = lambda q: np.stack([s * 8.0 * smoothstep(600, 692, q), -1.0 * smoothstep(600, 692, q), 0 * q], -1); G = A.pt(py[:, None] + 0 * t, t[None] + 0 * py[:, None]); x, z = np.abs(G[..., 0]), G[..., 2]; w = smoothstep(1335, 1385, z) * smoothstep(74, 94, x) * (1 - smoothstep(1420, 1385, z) * smoothstep(-1.5, -7, S(G))); dn = 5 * smoothstep(108, 98, x); G = lerp(G, settle(G, lambda P: S(P) + dn, 0, lim=40), w[..., None]) + sh(py)[:, None]          # 肩は胴とつないだ形の上へ。袖ぐりの奥だけ少し沈める
@@ -367,7 +367,7 @@ def bare_arms(o, S, band="metal"):
 
 
 def bare_legs(o):
-    """ももから足首までの素肌。足は靴の中へ入る"""
+    """脚。足は靴の中へ入る"""
     for s in (1, -1):
         L = Form([(z, s * x - 6.0, w, f, b, e) for z, x, w, f, b, e in BARE]); u = np.linspace(0, 1, 41); t = (-PI / 2 + 2 * PI * u) * s
         for z, tag in ((np.concatenate([np.linspace(880, 540, 24), np.linspace(528, 200, 26)]), "leg"), (np.linspace(200, 46, 18), "shoe")):
@@ -380,12 +380,12 @@ def deck_shoes(o, role="leather"):
 
 
 def swim(o):
-    """首の高い、ももまで覆う泳ぐための水着と、腰に巻く布"""
+    """首まである袖なしの水着と、ひざ丈の腰布"""
     S = fuse([torso(NAPE(-8.5))] + [Arm(s, ARMW, ARMD) for s in (1, -1)], 26); bare_arms(o, S); bare_legs(o); F = lambda P: S(P) - 2.2
     T = torso(NAPE(-10)); t = np.linspace(-PI, PI, 97); z = np.linspace(1462, 1262, 34); G = T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]); o.sheet(G, "skin", "body", None, True, None, scale=.25, line=0)          # 袖ぐりからのぞく、脇の肌
     T = torso(NAPE(-6.3)); t = np.linspace(-PI, PI, 113); z = np.linspace(1497, 992, 76); G = to_neck(shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F), t)
     ah = lambda P: np.where(P[:, 2] > 1270, np.hypot((np.abs(P[:, 0]) - 178), (P[:, 2] - 1404) / 1.40) - 66, 50.0)          # 袖ぐり
-    def side(c):                                                    # 脇の切り替え。胸の下からももへ、体に沿って下りる線
+    def side(c):                                                    # 脇の切り替え。わきの下から裾へ下りる線
         x, y, zz = np.moveaxis(c.P, -1, 0); return np.arctan2(np.abs(x) / 1.25, -(y - 4)) - np.interp(zz, [760, 930, 1060, 1180, 1290, 1345], [1.30, 1.22, 1.12, 1.02, 1.12, 1.42])
     def body(c):
         x, y, zz = np.moveaxis(c.P, -1, 0); d = side(c) * 110

@@ -25,7 +25,7 @@ export const chip = (c) => [c.main[0], (c.satin || c.sub || c.accent || c.main)[
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
 // 影の色: 濃い布は深く青紫へ、淡い布は浅く
 const shade = (c) => { const l = c.x * .3 + c.y * .59 + c.z * .11, k = THREE.MathUtils.smoothstep(l, .12, .8); return new THREE.Vector3(.64 + .20 * k, .61 + .19 * k, .74 + .14 * k); };
-export function paint(mat, set = {}, look = {}) { const P = { ...BASE, ...set }, u = mat.uniforms; u.uPal.value = ROLES.map((r) => rgb(P[r][0])); u.uPat.value = ROLES.map((r) => rgb(P[r][1])); u.uPsh.value = ROLES.map((r) => r === 'skin' ? new THREE.Vector3(.88, .81, .82) : shade(rgb(P[r][0])));          // 素肌の影は手と同じ色
+export function paint(mat, set = {}, look = {}) { const P = { ...BASE, ...set }, u = mat.uniforms; u.uPal.value = ROLES.map((r) => rgb(P[r][0])); u.uPat.value = ROLES.map((r) => rgb(P[r][1])); u.uPsh.value = ROLES.map((r) => r === 'skin' ? new THREE.Vector3(.88, .81, .82) : shade(rgb(P[r][0])));          // 腕と脚の影は、手と同じ色
   u.uPlk.value = ROLES.map((r) => new THREE.Vector2(...(look[r] || LOOK[r]))); }
 
 export class Wardrobe {

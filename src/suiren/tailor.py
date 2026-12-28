@@ -278,7 +278,7 @@ def weights(P, tag):
     elif tag == "collar": k = smoothstep(1535, 1495, z); W = {"Chest": k, "Neck": 1 - k}
     elif tag[:3] == "arm":
         s = tag[3]; k = smoothstep(112, 176, np.abs(x)); k = np.maximum(k, smoothstep(1400, 1340, z)); up = smoothstep((SOLE - 500) * PX - 36, (SOLE - 500) * PX + 36, z); sh = .45 * smoothstep(1340, 1400, z); W = {"Chest": 1 - k, "Shoulder_" + s: k * sh, "UpperArm_" + s: k * (1 - sh) * up, "LowerArm_" + s: k * (1 - sh) * (1 - up)}
-    elif tag[:4] == "bare":                                       # 素肌の腕。手首で、手の部品と同じように手の骨へ移る
+    elif tag[:4] == "bare":                                       # 布のない腕。手首で、手の部品と同じように手の骨へ移る
         W = weights(P, "arm" + tag[4]); s = tag[4]; k = smoothstep(1001, 979, z); W["Hand_" + s] = k * W["LowerArm_" + s]; W["LowerArm_" + s] = (1 - k) * W["LowerArm_" + s]
     elif tag[:5] == "rigid": W = weights(np.repeat(P.mean(0)[None], n, 0), "bare" + tag[5])          # 時計のように、曲がらない物
     elif tag == "hips" or tag[:3] == "leg":
