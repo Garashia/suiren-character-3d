@@ -272,7 +272,7 @@ def pumps(o, role="leather", point=.52):
 
 def swim(o):
     """首で留める黒い水着と、足首まで流れる腰布。肩から腰へ、刃の軌跡のような銀の線が 1 本走る"""
-    o.dual = 0.28
+    o.dual = 0.42
     S = fuse([torso(NAPE(-8.5))] + [Arm(s, ARMW, ARMD) for s in (1, -1)], 26); bare_arms(o, S); bare_legs(o, .60); F = lambda P: S(P) - 2.2; t = np.linspace(-PI, PI, 145)
     grid = lambda g, f, z, r=0.0: to_neck(shoulder(torso(NAPE(g)).pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), f), t, r)
     K = grid(-9.0, S, np.linspace(1466, 1236, 40), -2.4); o.sheet(K, "skin", "body", None, True, None, scale=.25, line=smoothstep(1428, 1444, K[..., 2]).ravel(), soft=(5, 3))          # 肩と背中の肌
