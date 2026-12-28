@@ -5,11 +5,12 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import numpy as np
 import bpy
 from PIL import Image
-from suiren import blend as B, rig, outfits
+from suiren import blend as B, rig, outfits, figure
+from suiren.tailor import SHIFT
 from suiren.core import *
 
 OUT = path("work", "model", "fit", "x")[:-2]; os.makedirs(OUT, exist_ok=True); os.makedirs(path("work", "tex", "x")[:-2], exist_ok=True)
-_, J = pickle.load(open(path("work", "part_uniform.pkl"), "rb")); BN = rig.bones(J)
+_, J = pickle.load(open(path("work", "part_uniform.pkl"), "rb")); BN = figure.move_bones(rig.bones(J), SHIFT)
 for name in sys.argv[1:] or outfits.ALL:
     t = time.time(); o = outfits.build(name); png = path("work", "tex", f"fit_{name}.png"); d = o.paint(png); o.finish(BN); B.reset(); c = B.collection("Fit"); m = bpy.data.materials.new("SU_Fit"); ob = B.to_object(o, m, c); a = rig.armature(BN, [ob], c)
     for x in bpy.data.objects: x.select_set(True)

@@ -29,6 +29,8 @@ def axes(v):
 # 毛は約 5 cm より長いと自分の重さで垂れるので、頬の横の束は肌に触れているはず。奥側だけを寄せて、頬に沿わせる: (向き, 寄せ始め, 束の内側のふち, 寄せる量 mm)
 HUG = dict(R=(1, 25, 94, 24), L=(-1, 25, 92, 21))
 
+HOLD = .80                                                    # 頬の線より外へ出た分を、どれだけ縮めるか
+
 
 def warp(v, x, z, inv=False):
     if v in HUG:
@@ -240,8 +242,21 @@ class Hair:
         for v, items in FLY.items():
             for pts, d in items:
                 uz = spline(px2uz(v, pts), 26); P = self.sh.cast(v, uz, 1.03); P = gaussian_filter1d(resample(P, 60), 5, axis=0, mode="nearest"); self.put(P, 2.2 * d, "purple" if px2uz(v, pts[-1])[0] < 0 else "cream", "fly" + v, layer=4, seg=32, thick=.35, root=.5, peak=.3)
-        m = self.mesh; m.N = np.vstack(self.N); m.attr = {k: np.concatenate(v) for k, v in self.attr.items()}; m.names = self.names
+        m = self.mesh; m.V = self.follow(m.V / MM) * MM; m.N = np.vstack(self.N); m.attr = {k: np.concatenate(v) for k, v in self.attr.items()}; m.names = self.names
         return dict(Suiren_Hair=m, Suiren_HairPlate=self.plate(), Suiren_HairCap=self.cap())
+
+    def follow(self, P):
+        """頬の横の束を、頬から顎への線に沿わせる。頬は顎へ向かって 2 cm すぼまるので、真下へ垂らすだけだと、斜めから見た奥の頬との間が下ほど開く。
+        斜め 30 度から見た頬の外形より外にある分を縮める。動かす向きは後ろが主なので、正面からの形はほとんど変わらない"""
+        a, e = np.meshgrid(np.linspace(10, 110, 101), np.linspace(-62, 25, 175)); K = self.sh.at(Skull.dir(a, e).reshape(-1, 3), 0.0); c, n = np.cos(np.radians(30)), np.sin(np.radians(30)); zz = np.arange(1396, 1580, 4.0); u = K[:, 0] * c - K[:, 1] * n
+        edge = np.array([u[np.abs(K[:, 2] - max(z, 1456)) < 4].max() for z in zz]); edge = gaussian_filter1d(edge, 4.0, mode="nearest"); out = P.copy(); i0 = 0; tt = np.concatenate(self.attr["t"])
+        for _, m in self.names:                                   # 束の幅は変えず、同じ長さの所をまとめて平行に動かす
+            q = P[i0:i0 + m]; z = q[:, 2]; g = np.abs(q[:, 0]) * c - q[:, 1] * n - np.interp(z, zz, edge); w = smoothstep(1545, 1495, z) * smoothstep(20, 34, np.abs(q[:, 0]))
+            if w.max() > 0:
+                _, j = np.unique(np.round(tt[i0:i0 + m], 6), return_inverse=True); k = j.max() + 1; lo = np.full(k, 1e3); np.minimum.at(lo, j, g); wm = np.bincount(j, w) / np.bincount(j)
+                d = gaussian_filter1d(wm * HOLD * np.maximum(lo - 1.0, 0) * smoothstep(42, 26, lo), 1.0, mode="nearest")[j]; out[i0:i0 + m] += np.stack([-np.sign(q[:, 0]) * .50 * d, (1 - .50 * c) / n * d, 0 * d], 1)
+            i0 += m
+        return out
 
     def cast_dome(self, v, uz, lift, hits=False):
         """絵の上の点を、その絵のカメラから見た髪の面（dome）の少し手前へ載せる。頬の横の束は、あごの下へ巻き込まず、まっすぐ下ろす"""

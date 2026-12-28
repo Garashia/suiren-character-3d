@@ -254,12 +254,13 @@ class Fit(Mesh):
     def finish(self, B):
         """重みを付け、左右をそろえたぶんを骨の位置へ戻し、m にそろえる"""
         from .rig import limit4
+        from . import figure
         self.N = np.concatenate(self.Nl); W = {}; o = 0; n = len(self.V)
         for tag, c in self.vt:
             P = self.V[o:o + c]
             for k, v in weights(P + [0, YS, 0], tag).items(): W.setdefault(k, np.zeros(n))[o:o + c] += v
             o += c
-        self.W = limit4(W); a = sum((v for k, v in self.W.items() if k.split("_")[0] in ("Shoulder", "UpperArm", "LowerArm", "Hand")), np.zeros(n)); self.V = (self.V + [0, YS, 0]) * MM; self.V[:, 0] -= a * SHIFT * MM; return self
+        self.W = limit4(W); a = sum((v for k, v in self.W.items() if k.split("_")[0] in ("Shoulder", "UpperArm", "LowerArm", "Hand")), np.zeros(n)); P, self.N = figure.warp(self.V + [0, YS, 0], self.N); self.V = P * MM; self.V[:, 0] -= a * SHIFT * MM; return self
 
 
 # ------------------------------------------------------------------ 重み（位置だけで決めるので、重なった布どうしが同じように動く）
@@ -277,6 +278,9 @@ def weights(P, tag):
     elif tag == "collar": k = smoothstep(1535, 1495, z); W = {"Chest": k, "Neck": 1 - k}
     elif tag[:3] == "arm":
         s = tag[3]; k = smoothstep(112, 176, np.abs(x)); k = np.maximum(k, smoothstep(1400, 1340, z)); up = smoothstep((SOLE - 500) * PX - 36, (SOLE - 500) * PX + 36, z); sh = .45 * smoothstep(1340, 1400, z); W = {"Chest": 1 - k, "Shoulder_" + s: k * sh, "UpperArm_" + s: k * (1 - sh) * up, "LowerArm_" + s: k * (1 - sh) * (1 - up)}
+    elif tag[:4] == "bare":                                       # 布のない腕。手首で、手の部品と同じように手の骨へ移る
+        W = weights(P, "arm" + tag[4]); s = tag[4]; k = smoothstep(1001, 979, z); W["Hand_" + s] = k * W["LowerArm_" + s]; W["LowerArm_" + s] = (1 - k) * W["LowerArm_" + s]
+    elif tag[:5] == "rigid": W = weights(np.repeat(P.mean(0)[None], n, 0), "bare" + tag[5])          # 時計のように、曲がらない物
     elif tag == "hips" or tag[:3] == "leg":
         k = smoothstep(965, 840, z); s = smoothstep(-26, 26, x + 3) if tag == "hips" else (one if tag[3] == "L" else 0 * one); lo = smoothstep(505 + 48, 505 - 48, z); up = smoothstep(1010, 1075, z); W = {"Hips": (1 - k) * (1 - up), "Spine": up * (1 - k)}
         for q, m in (("L", s), ("R", 1 - s)): W["UpperLeg_" + q] = k * m * (1 - lo); W["LowerLeg_" + q] = k * m * lo

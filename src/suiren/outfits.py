@@ -1,4 +1,4 @@
-"""睡蓮の私服。どれも肌を出さない、落ち着いた大人の服。仕立ての道具は tailor.py"""
+"""睡蓮の私服。落ち着いた大人の服。仕立ての道具は tailor.py"""
 import numpy as np
 from .core import *
 from .tailor import *
@@ -95,8 +95,8 @@ def trousers(o, role="main", paint=None, grow=0.0, zw=1094, belt=None, tone=None
 SHOE = [(150, 25, -24, 70), (128, 28, -28, 71), (106, 30, -40, 73), (88, 32.5, -64, 77), (72, 35, -94, 81), (56, 37.5, -120, 84), (42, 39.5, -139, 86.5), (30, 40.5, -150, 87.5), (21, 40.5, -154, 88), (17, 39, -151, 86)]
 
 
-def shoes(o, role="leather", high=0, cap=True):
-    """革靴。high を大きくすると足首の上まで覆う"""
+def shoes(o, role="leather", high=0, cap=True, cut=None):
+    """革靴。high を大きくすると足首の上まで覆う。cut を渡すと、その線（点 → 正なら残す）ではき口を切る"""
     rows = SHOE if not high else [(high, 31, -24, 62), (lerp(high, 150, .5), 28, -23, 66)] + SHOE
     for s in (1, -1):
         cx = s * 73.0 - 6; F = Form([(z, cx, w, f, b, 2.15) for z, w, f, b in rows]); z = np.concatenate([np.linspace(rows[0][0], 60, 12 + high // 30), np.linspace(54, 17, 11)]); t = -PI / 2 * s + 2 * PI * s * np.linspace(0, 1, 49); G = F.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None])
@@ -105,7 +105,7 @@ def shoes(o, role="leather", high=0, cap=True):
             y, zz = c.P[..., 1], c.P[..., 2]; c.g += .55 * smoothstep(-105, -140, y) * np.exp(-((zz - 46) / 11) ** 2) + .35 * np.exp(-((zz - 52) / 9) ** 2) * smoothstep(30, 70, y); c.shade(smoothstep(27, 18, zz), .35)
             if cap: d = np.abs(y + 112 - .10 * (zz - 40)); c.s *= 1 - .45 * smoothstep(1.8, .8, d) * (zz < 78); c.s *= 1 - .25 * smoothstep(1.5, .6, np.abs(d - 4))
             q = np.abs(y - lerp(-44, 34, smoothstep(26, 96, zz))); c.s *= 1 - .4 * smoothstep(1.7, .7, q) * (zz < 110)
-        o.sheet(G, role, "shoe" + sgn(s), ps, True, None)
+        o.sheet(G, role, "shoe" + sgn(s), ps, True, None, hole=cut)
         a = np.linspace(0, 2 * PI, 41)
         for y0, y1, z0, z1, w in ((-157, -18, 4, 19, 1.02), (26, 91, 0, 25, .90)):
             sec = lambda zz, e: np.stack([cx + np.sign(np.sin(a)) * np.abs(np.sin(a)) ** .95 * 40.5 * w * e, (y0 + y1) / 2 - np.sign(np.cos(a)) * np.abs(np.cos(a)) ** .95 * (y1 - y0) / 2 * e, zz + (3.5 * smoothstep(-110, -155, (y0 + y1) / 2 - np.cos(a) * (y1 - y0) / 2) if y0 < -100 else 0 * a)], 1); G = np.array([sec(z0, .05), sec(z0, .96), sec(z0 + 2, 1), sec(z1, 1), sec(z1 + 1, .5)]); o.sheet(G, "sole", "shoe" + sgn(s), None, True, None, out=((G - G.mean((0, 1))) * [1, 1, 3]).reshape(-1, 3))
@@ -291,10 +291,17 @@ def waistcoat(o):
     return {}
 
 
+def to_neck(G, t):
+    """身ごろの上端を、立ち襟の内側までなめらかにつなぐ（おじぎをしても、襟ぐりの奥がのぞかない）"""
+    R = np.stack([np.sin(t) * 45, 22 - np.cos(t) * 42, 0 * t + 1501], 1); q = np.linspace(1, 0, 8)[:-1, None, None]
+    N = lerp(G[0][None], R[None], q); N[..., 2] = lerp(G[0][None, :, 2], 1501, q[..., 0] ** 2); return np.concatenate([N, G])
+
+
 def gown(o):
     """夜会のロングドレス。首もとから手首まで覆い、腰から床まで流れる"""
     T = torso([(1000, -7), (1390, -7), (1440, 1.5), (1506, 1.5)], [(1150, 0, 100, -92, 66, 2.3), (1100, 0, 118, -94, 78, 2.25), (1040, 0, 142, -104, 98, 2.2), (980, 0, 158, -114, 116, 2.15), (880, 0, 180, -134, 142, 2.1), (700, 0, 214, -172, 186, 2.05), (450, 0, 262, -224, 246, 2.0), (200, 0, 312, -272, 312, 2.0), (30, 0, 350, -304, 368, 2.0)], slim=True); F = fuse([T] + ARMF(-4.5, -4.5), 24)
     z = np.concatenate([np.linspace(1494, 1100, 40), np.linspace(1085, 26, 46)]); t = np.linspace(-PI, PI, 145); G = shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F); k = smoothstep(1060, 260, z)[:, None]; r = 1 + k * (.050 * np.cos(t * 11 + .5) + .028 * np.cos(t * 17 + 1.7))[None]; G[..., :2] *= r[..., None]
+    G = to_neck(G, t)
     def pg(c):
         zz, x = c.P[..., 2], c.P[..., 0]; th = c.u * 2 * PI - PI; k = smoothstep(1075, 300, zz); f = np.cos(th * 11 + .5) * .050 + np.cos(th * 17 + 1.7) * .028; g = np.gradient(f, axis=1); g = g / (np.abs(g).max() + 1e-9); c.shade(np.clip(-g, 0, 1) * k, .34); c.s *= 1 + .06 * np.clip(g, 0, 1) * k; c.g += .30 * np.clip(f / .07, 0, 1) ** 2 * k
         V = lambda q: np.interp(q, c.P[::-1, 0, 2], c.v[::-1, 0])
@@ -341,7 +348,78 @@ def smoking(o):
     return dict(F=F)
 
 
-ALL = dict(suit=suit, tails=tails, coat=coat, waistcoat=waistcoat, gown=gown, smoking=smoking)
+# ---- 腕と脚（半袖や水着のように、布で隠れない服で使う）
+BARE = [(955, 70, 67, -81, 90, 2.15), (880, 70, 69, -83, 93, 2.1), (800, 71, 65, -77, 88, 2.1), (720, 72, 60, -67, 81, 2.1), (640, 73, 54, -59, 72, 2.1), (565, 73.5, 47.5, -53, 60, 2.1), (520, 74, 45, -51, 53, 2.1), (480, 74, 43.5, -47, 51, 2.1), (440, 74.5, 44, -39, 59, 2.05), (390, 75.5, 47.5, -33, 70, 2.0), (345, 76, 47, -31, 73, 2.0), (290, 75.5, 41, -28, 68, 2.0), (230, 74.5, 32.5, -25, 59, 2.0), (175, 73.5, 28, -23, 54, 2.0), (138, 73, 26.5, -24, 54, 2.05), (112, 73, 27, -30, 59, 2.1), (94, 73, 28.5, -50, 70, 2.1), (80, 73, 32, -77.5, 78.5, 2.1), (66, 73, 34.5, -101, 81.5, 2.15), (44, 73, 37, -133, 84, 2.15)]
+ARMW = [(240, -1), (330, .5), (400, 0), (470, -3), (510, -4), (560, -1.5), (620, -3.5), (660, -6.5), (686, -7.0), (691, -9.5)]; ARMD = [(240, -4), (330, -1.5), (400, -2.5), (470, -5), (510, -5), (560, -2), (620, -6.5), (660, -9.5), (686, -9.0), (691, -11.5)]          # 二の腕からひじ、手首へ細くする。最後は手の部品の中へ入れる
+
+
+def bare_arms(o, S, band="metal"):
+    """肩から手首までの腕。手首の先は手の部品へつながるので、手首の飾りで継ぎ目を覆う"""
+    B = torso(NAPE(-8.5))
+    for s in (1, -1):
+        A = Arm(s, ARMW, ARMD); py = np.linspace(Arm.TOP, 691, 66); t = -PI / 2 + 2 * PI * np.linspace(0, 1, 41); sh = lambda q: np.stack([s * 8.0 * smoothstep(600, 692, q), -1.0 * smoothstep(600, 692, q), 0 * q], -1); G = A.pt(py[:, None] + 0 * t, t[None] + 0 * py[:, None]); x, z = np.abs(G[..., 0]), G[..., 2]; w = smoothstep(1335, 1385, z) * smoothstep(74, 94, x) * (1 - smoothstep(1420, 1385, z) * smoothstep(-1.5, -7, S(G))); dn = 5 * smoothstep(108, 98, x); G = lerp(G, settle(G, lambda P: S(P) + dn, 0, lim=40), w[..., None]) + sh(py)[:, None]          # 肩は胴とつないだ形の上へ。袖ぐりの奥だけ少し沈める
+        ax = np.stack([np.interp(py, A.PY, A.C[:, i]) for i in range(3)], 1)[:, None] + sh(py)[:, None]
+        ln = smoothstep(1, 8, B(G)); o.sheet(G, "skin", "bare" + sgn(s), None, True, None, scale=.25, line=ln.ravel(), out=(G - ax).reshape(-1, 3))          # 脇の、胴と触れる所には輪郭線を出さない
+        q = np.linspace(675, 687, 5) if s > 0 else np.linspace(680, 686, 4); e = 1.8 * np.sin(PI * np.linspace(.15, .85, len(q)))[:, None, None]; g = np.array([np.interp(q, A.PY, v) for v in (A.w, A.d)]); C = np.stack([np.interp(q, A.PY, A.C[:, i]) for i in range(3)], 1) + sh(q); SS = np.stack([np.interp(q, A.PY, A.S[:, i]) for i in range(3)], 1) * s
+        H = C[:, None] + SS[:, None] * (np.sin(t)[None, :, None] * (g[0][:, None, None] + 1.0 + e)) + np.array([0, -1.0, 0]) * (np.cos(t)[None, :, None] * (g[1][:, None, None] + 1.0 + e)); o.sheet(H, "leather" if s > 0 else band, "bare" + sgn(s), None, True, None, out=(H - C[:, None]).reshape(-1, 3), lip="tb", thick=2.0, deep=3)
+        if s > 0:                                                 # 本人の左手首に、細い革の腕時計
+            c = C[2] + SS[2] * (g[0][2] * np.sin(.80 * PI)) + np.array([0, -1.0, 0]) * (np.cos(.80 * PI) * g[1][2]); n = unit((c - C[2]) * [1, 1, .2]); o.button(c + n * 1.5, n, 11.5, "metal", "rigidL", 4.5); o.button(c + n * 5.2, n, 9.0, "shirt", "rigidL", 1.4)
+
+
+def bare_legs(o):
+    """脚。足は靴の中へ入る"""
+    for s in (1, -1):
+        L = Form([(z, s * x - 6.0, w, f, b, e) for z, x, w, f, b, e in BARE]); u = np.linspace(0, 1, 41); t = (-PI / 2 + 2 * PI * u) * s
+        for z, tag in ((np.concatenate([np.linspace(880, 540, 24), np.linspace(528, 200, 26)]), "leg"), (np.linspace(200, 46, 18), "shoe")):
+            G = L.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]); o.sheet(G, "skin", tag + sgn(s), None, True, None, scale=.25, out=(G - G.mean(1, keepdims=True)).reshape(-1, 3))
+
+
+def deck_shoes(o, role="leather"):
+    """甲の浅い靴。はき口は、甲で低く、かかとで少し上がる"""
+    shoes(o, role, cap=False, cut=lambda P: np.interp(P[:, 1], [-150, -96, -84, -60, -10, 40, 78], [96, 84, 70, 60, 54, 62, 76]) - P[:, 2])
+
+
+def swim(o):
+    """首まである袖なしの水着と、ひざ丈の腰布"""
+    S = fuse([torso(NAPE(-8.5))] + [Arm(s, ARMW, ARMD) for s in (1, -1)], 26); bare_arms(o, S); bare_legs(o); F = lambda P: S(P) - 2.2
+    T = torso(NAPE(-10)); t = np.linspace(-PI, PI, 97); z = np.linspace(1462, 1262, 34); G = T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]); o.sheet(G, "skin", "body", None, True, None, scale=.25, line=0)          # 袖ぐりからのぞく、脇の肌
+    T = torso(NAPE(-6.3)); t = np.linspace(-PI, PI, 113); z = np.linspace(1497, 992, 76); G = to_neck(shoulder(T.pt(z[:, None] + 0 * t, t[None] + 0 * z[:, None]), F), t)
+    ah = lambda P: np.where(P[:, 2] > 1270, np.hypot((np.abs(P[:, 0]) - 178), (P[:, 2] - 1404) / 1.40) - 66, 50.0)          # 袖ぐり
+    def side(c):                                                    # 脇の切り替え。わきの下から裾へ下りる線
+        x, y, zz = np.moveaxis(c.P, -1, 0); return np.arctan2(np.abs(x) / 1.25, -(y - 4)) - np.interp(zz, [760, 930, 1060, 1180, 1290, 1345], [1.30, 1.22, 1.12, 1.02, 1.12, 1.42])
+    def body(c):
+        x, y, zz = np.moveaxis(c.P, -1, 0); d = side(c) * 110
+        k = smoothstep(-.8, .8, d) * smoothstep(.8, -.8, d - 92 * smoothstep(1345, 1240, zz)); c.p = np.maximum(c.p, k * (zz < 1350)); c.s *= 1 - .30 * smoothstep(1.5, .5, np.abs(d)) * (zz < 1350)
+        q = np.hypot((np.abs(x) - 178), (zz - 1404) / 1.40) - 66; c.shade(smoothstep(6.0, 5.0, q) * smoothstep(-1, 0, q) * (zz > 1270), .16); c.shade(np.exp(-((q - 6) / .8) ** 2) * (zz > 1270), .2)
+        f = (np.abs(x) < 9) & (y < 0) & (zz > 1262); c.s *= 1 - .34 * f * smoothstep(1.1, .4, np.abs(np.abs(x) - 4.4)); c.s *= 1 - .22 * f * smoothstep(1.0, .3, np.abs(x)); c.shade(np.exp(-((zz - 1262) / 1.0) ** 2) * (np.abs(x) < 5) * (y < 0), .3)
+        c.line([(0, .0), (0, 1)], 1, .2)
+        for a in (1, -1): c.fold([(.5 + a * .33, .60), (.5 + a * .38, .625), (.5 + a * .43, .64)], 22, .08, -a)          # 腹の前には影を描かない（腹筋に見える）
+    o.sheet(G, "main", "body", body, True, None, out=((G - np.array([0, 6, 0])) * [1, 1, 0]).reshape(-1, 3), hole=ah, thick=4.0, line=smoothstep(2, 14, ah(G.reshape(-1, 3))))
+    a = PI + np.linspace(-PI, PI, 61); rows = [(1478, 74, 60, 22), (1488, 57, 50, 22), (1500, 47.5, 44.5, 22), (1512, 44.5, 42, 23), (1522, 43.5, 41, 23)]; C = np.array([np.stack([np.sin(a) * w, c - np.cos(a) * d, z - 5 * (1 + np.cos(a)) * (z > 1505) + 0 * a], 1) for z, w, d, c in rows])          # 立ち襟
+    o.sheet(C, "main", "collar", lambda c: (c.shade(np.exp(-((c.v - .16) / .02) ** 2), .22), c.__setattr__("p", np.maximum(c.p, (c.v < .15) * 1.0))), True, None, lip="t", out=((C - np.array([0, 22, 1500.0])) * [1, 1, .1]).reshape(-1, 3), deep=7)
+    c = np.array([0, 23 - 43.5, 1506.0]); o.cord(np.array([c + [0, -1.5, 2], c + [0, -3.5, -8], c + [0, -4.0, -20]]), [1.6, 2.2, 1.8], "metal", "collar", 6)          # ファスナーの引き手
+    def leg_paint(c):
+        d = side(c) * 110; c.p = np.maximum(c.p, smoothstep(-.8, .8, d) * smoothstep(.8, -.8, d - 92)); c.s *= 1 - .3 * smoothstep(1.5, .5, np.abs(d)); c.hem("bottom", 1.6, .3); c.shade(np.abs(c.H - c.Y - 13) < .9, .24); c.g += .16 * np.exp(-((c.u - .30) / .08) ** 2)
+        for u0, v0, u1, v1, w, dd in ((.02, .22, .20, .34, 20, .14), (.02, .36, .18, .46, 18, .12), (.08, .72, .30, .76, 18, .10)): c.fold([(u0, v0), ((u0 + u1) / 2, (v0 + v1) / 2 + .01), (u1, v1)], w, dd)
+    trousers(o, "main", leg_paint, grow=-1.2, zw=1018, hem=742)          # 上下の境目は、腰に巻く布の下に隠れる
+    # 腰に巻く布。本人の左の腰で結び、右の膝の上から左のももへ斜めに上がる
+    P = torso(0.0, [(1070, 0, 134, -104, 95, 2.35), (1035, 0, 141, -106, 101, 2.35), (985, -2, 153, -112, 110, 2.3), (930, -3, 161, -115, 115, 2.25), (870, -3, 166, -119, 123, 2.2), (790, -3, 170, -121, 131, 2.15), (700, -2, 176, -127, 137, 2.1), (560, 0, 185, -137, 147, 2.1), (460, 0, 192, -143, 153, 2.1)]); t0 = .92; q = np.linspace(0, 1, 121); v = np.linspace(0, 1, 40); t = t0 - .30 + (2 * PI + .42) * q; hem = np.interp(q, [0, .05, .14, .30, .50, .70, .86, .96, 1], [600, 590, 575, 560, 545, 560, 610, 690, 740]); top = 1052 - 9 * np.cos(t - t0 + PI) - 6
+    Z = lerp(top[None], hem[None], v[:, None]); G = P.pt(Z, np.mod(t[None] + PI, 2 * PI) - PI + 0 * Z); k = smoothstep(1010, 640, Z); r = 1 + k * (.040 * np.cos(t * 9 + .6) + .026 * np.cos(t * 15 + 2.0))[None]; lay = 3.2 * smoothstep(.93, .97, q) + 1.2; G[..., :2] *= r[..., None]; G += unit((G - [0, -6, 0]) * [1, 1, 0]) * (lay[None] + 0 * Z)[..., None]
+    def pp(c):
+        th = t0 - .30 + (2 * PI + .42) * c.u; zz = c.P[..., 2]; k = smoothstep(1040, 700, zz); f = np.cos(th * 9 + .6) * .040 + np.cos(th * 15 + 2.0) * .026; g = np.gradient(f, axis=1); g = g / (np.abs(g).max() + 1e-9); c.shade(np.clip(-g, 0, 1) * k, .26); c.s *= 1 + .05 * np.clip(g, 0, 1) * k
+        for u0, u1, v1 in ((.02, .10, .30), (.03, .17, .22), (.05, .26, .16), (.97, .90, .34), (.96, .84, .24), (.95, .75, .17)): c.fold([(u0, .02), ((u0 + u1) / 2, v1 * .55), (u1, v1)], 15, .24, 1 if u1 < .5 else -1)
+        e = (hem_at(c.u) - zz) * -1; w1 = smoothstep(1.0, -.2, np.abs(e - 26 - 3.2 * np.sin(c.X * .11)) - 1.1); w2 = smoothstep(1.0, -.2, np.abs(e - 34 - 3.2 * np.sin(c.X * .11 + .7)) - .7); c.p = np.maximum(c.p, np.maximum(w1, w2 * .8)); c.p = np.maximum(c.p, smoothstep(7.6, 6.6, e))          # 裾の波の線
+    hem_at = lambda u: np.interp(u, q, hem)
+    o.sheet(G, "accent", "long", pp, False, None, lip="tb", lining="accent", out=((G - np.array([0, 0, 0.0])) * [1, 1, 0]).reshape(-1, 3), lvl=3, cast=.26)
+    kn = P.pt(np.array(1040.0), np.array(t0)) + unit(np.array([1.0, -.75, 0])) * 7; n = unit(np.array([1.0, -.9, 0])); h = np.cross(n, [0, 0, 1.0])
+    o.cord(np.array([kn + h * a + n * (5 - a * a / 60) + np.array([0, 0, b]) for a, b in ((-13, -3), (-7, 1), (0, 2), (7, 1), (13, -3))]), [5, 9.5, 11, 9.5, 5], "accent", "long", 12, N=np.tile(n, (5, 1)))          # 結び目
+    for a, z1, w in ((-13, 905, 30), (12, 935, 26)):             # 結んだ端
+        m = np.linspace(0, 1, 16); u = np.linspace(-1, 1, 7); G = kn + n * (3 + 14 * m[:, None, None] + 3.0 * np.cos(u * 2.2 + a)[None, :, None] * m[:, None, None]) + h * ((a * 1.6 * m)[:, None] + u[None] * (4 + w * m[:, None] ** .8 * .8))[..., None] + np.array([0, 0, 1.0]) * ((z1 - kn[2]) * m[:, None] - 10 * m[:, None] * (u * np.sign(a))[None])[..., None]
+        o.sheet(G, "accent", "long", lambda c: [c.fold([(.5, .02), (e, .5), (e + .02, 1)], 9, .26, taper=.3) for e in (.3, .65)] and None, lip="lrb", lining="accent", N=None, out=np.tile(n, (16 * 7, 1)), lvl=4, cast=.26)
+    deck_shoes(o); return dict(F=F)
+
+
+ALL = dict(suit=suit, tails=tails, coat=coat, waistcoat=waistcoat, gown=gown, smoking=smoking, swim=swim)
 
 
 def build(name):
