@@ -6,7 +6,7 @@ import { toon, outline } from './toon.js';
 
 // 並びは src/suiren/tailor.py の ROLES と同じ
 const ROLES = ['main', 'sub', 'shirt', 'accent', 'lining', 'leather', 'metal', 'satin', 'sole', 'skin'];
-const BASE = { main: ['#34323c', '#5a5866'], sub: ['#34323c', '#5a5866'], shirt: ['#f1edee', '#d9d2da'], accent: ['#5b2a3a', '#8a5a66'], lining: ['#4a4152', '#4a4152'], leather: ['#2a2427', '#2a2427'], metal: ['#d0ab72', '#f2dcae'], satin: ['#2b2930', '#6b6878'], sole: ['#1b181b', '#1b181b'], skin: ['#f6e3db', '#f6e3db'] };
+const BASE = { main: ['#34323c', '#5a5866'], sub: ['#34323c', '#5a5866'], shirt: ['#f1edee', '#d9d2da'], accent: ['#5b2a3a', '#8a5a66'], lining: ['#4a4152', '#4a4152'], leather: ['#2a2427', '#2a2427'], metal: ['#d0ab72', '#f2dcae'], satin: ['#2b2930', '#6b6878'], sole: ['#1b181b', '#1b181b'], skin: ['#efd6d0', '#efd6d0'] };
 // 光沢の強さ、縁の明るさ
 const LOOK = { main: [.10, .10], sub: [.10, .08], shirt: [.05, .02], accent: [.14, .06], lining: [.10, .04], leather: [.55, .16], metal: [.8, .12], satin: [.34, .10], sole: [.1, .06], skin: [0, 0] };
 // [布の色, 柄の色]
@@ -18,13 +18,15 @@ export const FITS = {
   waistcoat: { label: 'ベスト', colors: { 黒: { main: ['#2f2d34', '#2f2d34'], sub: ['#35333b', '#35333b'], accent: ['#29272d', '#6a6674'], lining: ['#57506a', '#57506a'] }, 藤: { main: ['#33313b', '#33313b'], sub: ['#776c96', '#776c96'], accent: ['#2d2a38', '#9d92bd'], lining: ['#4a4360', '#4a4360'] }, 葡萄: { main: ['#33292e', '#33292e'], sub: ['#5e2b3c', '#5e2b3c'], accent: ['#352329', '#b98791'], shirt: ['#ece6e4', '#d5cdd0'], lining: ['#3a2630', '#3a2630'] } } },
   gown: { label: '夜会のドレス', colors: { 夜空: { main: ['#283256', '#56649a'], satin: ['#b9bddb', '#e6e8f6'], accent: ['#5a55b0', '#9b97e0'], lining: ['#1d2440', '#1d2440'], metal: ['#cfd3e2', '#ffffff'] }, 葡萄: { main: ['#5a2238', '#94506a'], satin: ['#3a1826', '#6d3a50'], accent: ['#8f2f4d', '#d88aa0'], lining: ['#3a1726', '#3a1726'] }, 黒: { main: ['#29272f', '#5b5768'], satin: ['#54496f', '#8b7fae'], accent: ['#6f5fae', '#b3a6e6'], lining: ['#1f1d24', '#1f1d24'] }, 藤: { main: ['#b3a8ce', '#e3dcf0'], satin: ['#f1ecf3', '#ffffff'], accent: ['#6c5fa6', '#b3a6e6'], lining: ['#8a7fae', '#8a7fae'] } } },
   smoking: { label: 'スモーキング', colors: { 葡萄酒: { main: ['#6a2234', '#8f4152'], sub: ['#2a282e', '#5a5764'], satin: ['#2c2930', '#6b6878'], accent: ['#3a2a33', '#c7a26e'], lining: ['#3a2430', '#3a2430'] }, 深緑: { main: ['#24473f', '#3f6a60'], sub: ['#2a282e', '#5a5764'], satin: ['#22262a', '#5c6670'], accent: ['#2e3a38', '#cfb27a'], lining: ['#1e302c', '#1e302c'] }, 菫: { main: ['#48397a', '#6b5aa0'], sub: ['#2a2834', '#5a5770'], satin: ['#28253a', '#665f8c'], accent: ['#2f2a48', '#c4b6ea'], lining: ['#2c2546', '#2c2546'] } } },
+  swim: { label: '水着', look: { main: [0, .10] }, colors: { 紺: { main: ['#2b3558', '#e9e6ea'], accent: ['#eef0f4', '#4a5a90'], leather: ['#e6e1df', '#e6e1df'], sole: ['#b9a98e', '#b9a98e'] }, 藤: { main: ['#6d6296', '#d9d1ea'], accent: ['#f0ecf4', '#8d80b8'], leather: ['#e9e3e4', '#e9e3e4'], sole: ['#b9a98e', '#b9a98e'] }, 白: { main: ['#ebe7ea', '#8f86ae'], accent: ['#8c82b2', '#e8e2f2'], leather: ['#5a4a42', '#5a4a42'], sole: ['#d8cdb8', '#d8cdb8'] }, 黒: { main: ['#2b2930', '#7a7488'], accent: ['#3a3547', '#c9a874'], leather: ['#2f2b30', '#2f2b30'], sole: ['#d8cdb8', '#d8cdb8'] } } },
 };
 // 色見本（ボタンに出す色）: 表地と、差し色
 export const chip = (c) => [c.main[0], (c.satin || c.sub || c.accent || c.main)[0]];
 const rgb = (h) => { const n = parseInt(h.slice(1), 16); return new THREE.Vector3((n >> 16) / 255, (n >> 8 & 255) / 255, (n & 255) / 255); };
 // 影の色: 濃い布は深く青紫へ、淡い布は浅く
 const shade = (c) => { const l = c.x * .3 + c.y * .59 + c.z * .11, k = THREE.MathUtils.smoothstep(l, .12, .8); return new THREE.Vector3(.64 + .20 * k, .61 + .19 * k, .74 + .14 * k); };
-export function paint(mat, set = {}) { const P = { ...BASE, ...set }, u = mat.uniforms; u.uPal.value = ROLES.map((r) => rgb(P[r][0])); u.uPat.value = ROLES.map((r) => rgb(P[r][1])); u.uPsh.value = ROLES.map((r) => shade(rgb(P[r][0]))); u.uPlk.value = ROLES.map((r) => new THREE.Vector2(...LOOK[r])); }
+export function paint(mat, set = {}, look = {}) { const P = { ...BASE, ...set }, u = mat.uniforms; u.uPal.value = ROLES.map((r) => rgb(P[r][0])); u.uPat.value = ROLES.map((r) => rgb(P[r][1])); u.uPsh.value = ROLES.map((r) => r === 'skin' ? new THREE.Vector3(.88, .81, .82) : shade(rgb(P[r][0])));          // 素肌の影は手と同じ色
+  u.uPlk.value = ROLES.map((r) => new THREE.Vector2(...(look[r] || LOOK[r]))); }
 
 export class Wardrobe {
   constructor(m, rig, base, small, mark) { Object.assign(this, { m, rig, base, small, mark: (n) => mark?.[n] ? '?v=' + mark[n] : '', got: {}, now: 'uniform', keep: [] }); this.own = [...m.meshes, ...m.lines].filter((o) => /^Suiren_(Uniform|Gold|Gem)/.test(o.name) || /^SU_(Cloth|ClothB|Gold|Gem)(_line)?$/.test(o.material.name)); }
@@ -49,5 +51,5 @@ export class Wardrobe {
     }
     if (f) this.dye(n, color); return true;
   }
-  dye(n, color) { const c = FITS[n].colors, f = this.got[n]; if (f && c) paint(f.mat, c[color] || Object.values(c)[0]); }
+  dye(n, color) { const c = FITS[n].colors, f = this.got[n]; if (f && c) paint(f.mat, c[color] || Object.values(c)[0], FITS[n].look); }
 }

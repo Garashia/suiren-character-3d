@@ -10,7 +10,7 @@ await Promise.all([['phone', { ...devices['Pixel 7'], deviceScaleFactor: 1 }], [
   const open = async (u) => { const p = await c.newPage(); p.on('console', (m) => { if (!quiet && (m.type() === 'error' || /shader|WebGL.*(error|invalid)/i.test(m.text()))) err.push(m.text().slice(0, 200)); }); p.on('pageerror', (e) => err.push(String(e))); await p.goto(base + u); await p.waitForSelector('body.ready', { timeout: 90000 }); return p; };
   const p = await open(''), on = (q) => p.$$eval(q, (b) => b.filter((x) => x.getAttribute('aria-pressed') === 'true').map((x) => x.dataset.fit || x.dataset.color)), st = () => p.evaluate(() => { const { closet: k, m } = suiren, own = k.own.filter((o) => o.visible).length, fit = []; m.root.traverse((o) => { if (o.name.startsWith('Fit_') && o.visible) fit.push(o.name.split('_')[1]); }); return { now: k.now, own, fit: [...new Set(fit)], over: document.documentElement.scrollWidth - innerWidth }; });
   const worn = (f) => p.waitForFunction((f) => suiren.closet.now === f, f, { timeout: 30000 }).then(() => true, () => false);
-  const fits = await p.$$eval('[data-fit]', (b) => b.map((x) => x.dataset.fit)); if (fits.length < 7) ng.push('服のボタンが ' + fits.length); let cols = 0;
+  const fits = await p.$$eval('[data-fit]', (b) => b.map((x) => x.dataset.fit)); if (fits.length < 8) ng.push('服のボタンが ' + fits.length); let cols = 0;
   for (const f of fits.slice(1)) {
     await p.click(`[data-fit=${f}]`); if (!await worn(f)) { ng.push(f + ' に替わらない'); continue; }
     const s = await st(); if (s.own || s.fit.length !== 1 || s.fit[0] !== f) ng.push(`${f} 見えている服 ${JSON.stringify(s)}`); if (s.over > 0) ng.push(`${f} はみ出し ${s.over}`); if ((await on('[data-fit]')).join() !== f) ng.push(f + ' のボタンの印');
