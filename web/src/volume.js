@@ -6,7 +6,7 @@ const A = new THREE.Vector3(-.54, .58, .61).normalize(), K = new THREE.Vector3()
 export class Volume {
   constructor(renderer, scene, model, rig, scale = 1) {
     Object.assign(this, { renderer, scene, scale, head: rig?.b.Head.o, rest: new THREE.Matrix4() }); if (this.head) this.rest.copy(rig.b.Head.o.matrixWorld);
-    this.hair = [...model.meshes].filter((o) => /^SU_Hair(View|Plate)?$/.test(o.material.name)); this.all = [...model.meshes, ...model.lines];
+    this.hair = [...model.meshes].filter((o) => /^SU_Hair(Plate)?$/.test(o.material.name)); this.all = [...model.meshes, ...model.lines];
     this.rt = new THREE.WebGLRenderTarget(4, 4, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, generateMipmaps: false }); light.uHairD.value = this.rt.texture;
   }
   // 光は、体に対して決まった向きと、見る人の左上からの向きの中間に置く。どこから見ても明るい側と暗い側ができる

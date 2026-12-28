@@ -24,11 +24,17 @@ export const POSES = {
 
 // 横顔を、そのまま見せない。カメラが横へ回ったら、首と頭をカメラの側へ向けて斜め顔に見せる。
 // 真横の顔は目と口が半分になり、鼻と顎の線だけになるので、いちばん表情が読めない。[体から見たカメラの角度, 顔から見たカメラの角度]（度）。真後ろへ回るにつれて元へ戻す
-const CHEAT = [[0, 0], [20, 19], [40, 33], [65, 39], [92, 43], [100, 60], [120, 86], [135, 119], [150, 146], [165, 165], [180, 180]];
-export const cheat = (az) => { const a = Math.min(Math.abs(az), 180), i = Math.max(1, CHEAT.findIndex((q) => q[0] >= a)), [p, q] = [CHEAT[i - 1], CHEAT[i]]; return Math.sign(az) * (a - (p[1] + (q[1] - p[1]) * (a - p[0]) / (q[0] - p[0]))); };
+const CHEAT = [[0, 0], [40, 33], [65, 42], [90, 50], [120, 84], [150, 141], [180, 180]];
+// 点の間は、行き過ぎず折れもしない 3 次曲線（単調）でつなぐ。首の動きの速さが途中で急に変わらない
+const SLOPE = CHEAT.map((p, i) => { const s = (a, b) => (b[1] - a[1]) / (b[0] - a[0]), l = CHEAT[i - 1], n = CHEAT[i + 1]; if (!l) return 1; if (!n) return 1; const a = s(l, p), b = s(p, n); return 2 * a * b / (a + b); });
+export const cheat = (az) => { const a = Math.min(Math.abs(az), 180), i = Math.max(1, CHEAT.findIndex((q) => q[0] >= a)), [p, q] = [CHEAT[i - 1], CHEAT[i]], h = q[0] - p[0], t = (a - p[0]) / h, u = 1 - t; return Math.sign(az) * (a - (p[1] * (1 + 2 * t) * u * u + q[1] * (3 - 2 * t) * t * t + h * t * u * (SLOPE[i - 1] * u - SLOPE[i] * t))); };
 
 // 目もカメラの側へ寄せる量（-1〜1）。顔から見たカメラの角度で決める
 export const glance = (r) => { const s = THREE.MathUtils.smoothstep, a = Math.abs(r); return Math.sign(r) * .9 * s(a, 8, 50) * (1 - s(a, 80, 112)); };
+
+// 顔の向きごとの輪郭の補正（形は src/suiren/head.py の view_fields）。r: 顔の正面からカメラまでの角度、e: 見下ろす角度（度）。
+// どこにも折れ目のない三角関数だけで決めるので、途中で形が切り替わらない。正面では 0
+export const contour = (r, e = 0) => { const a = THREE.MathUtils.degToRad(r), t = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(e, -60, 60)), far = Math.abs(r) < 90 ? Math.sin(2 * a) ** 2 : 0; return { ViewL: r > 0 ? far : 0, ViewR: r < 0 ? far : 0, ViewSide: Math.sin(a) ** 2, ViewTilt: Math.sin(t) }; };
 
 export class Rig {
   constructor(root) {
@@ -38,6 +44,8 @@ export class Rig {
     this.poses = {}; for (const k in POSES) this.poses[k] = this.solve(POSES[k]); this.cur = 'Stand'; this.from = null; this.k = 1; this.q = {}; for (const n of this.order) this.q[n] = this.poses.Stand[n].clone(); this.rootY = 0; this.springs = []; this.extra = {};
     this.initSprings();
   }
+  // 頭から見たカメラの向き [左右, 見下ろし]（度）。ポーズや首の動きも入った、いまの顔に対する角度
+  view(cam) { const h = this.b.Head, m = h.o.getWorldQuaternion(Q()).multiply(h.q.clone().invert()).invert(), d = cam.position.clone().sub(h.o.getWorldPosition(V(0, 0, 0))).applyQuaternion(m).normalize(); return [Math.atan2(d.x, d.z), Math.asin(d.y)].map(THREE.MathUtils.radToDeg); }
   // ポーズの書き方から、骨ごとの局所回転を出す
   solve(P) {
     const D = {}, W = {}, out = {}, rel = P.rel || {}, hand = P.hand || {}, b = this.b, abs = {};

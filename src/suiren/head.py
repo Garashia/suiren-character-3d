@@ -206,6 +206,25 @@ def soften(P):
     return np.stack([x * (1 + FP.chin_soft * k * w), y - FP.soft * c + e, z], -1)
 
 
+# --------------------------------------------------------- 顔の向きごとの輪郭
+# 1 つの立体では、正面と斜めと横のすべてで一番よい輪郭にはならない。見る角度に比例するだけの、ごく小さな補正を足す（重みは web/src/rig.js の contour）。
+# 正面では必ず 0。斜め 45 度でも 2 mm 台で、頭が 1 度回る間の動きの 1 割に満たないので、変形しているようには見えない
+_VZ, _VC = _smooth_table([1400, 1449, 1456, 1464, 1473, 1482, 1491, 1500, 1510, 1520, 1601], [0, 0, .7, 1.8, 2.5, 2.6, 2.2, 1.4, .5, 0, 0])            # 遠い側の頬からあご: まっすぐな線をふくらませる
+
+
+def view_fields(P):
+    """{名前: ずれ (mm)}。ViewL / ViewR はカメラが本人の左 / 右へ回った時、ViewSide は真横に近づいた時、ViewTilt は見下ろした時（見上げは負）"""
+    x, y, z = P[..., 0], P[..., 1], P[..., 2]; a = np.abs(x); o = {}; front = smoothstep(18, -12, y)
+    for k, s in (("ViewL", -1), ("ViewR", 1)):
+        c = np.interp(z, _VZ, _VC) * smoothstep(9, 26, x * s) * smoothstep(74, 56, a) * front
+        o[k] = np.stack([s * .72 * c, -.69 * c, 0 * c], -1)
+    chin = np.exp(-((z - 1452) / 9.5) ** 2) * np.exp(-(a / 17) ** 2) * smoothstep(-20, -45, y)
+    o["ViewSide"] = np.stack([0 * a, -1.9 * chin, 0 * a], -1)
+    jaw = np.exp(-((z - 1474) / 15) ** 2) * smoothstep(10, 34, a) * front
+    o["ViewTilt"] = np.stack([np.sign(x) * 3.2 * jaw, 0 * a, 2.4 * np.exp(-((z - 1446) / 11) ** 2) * np.exp(-(a / 24) ** 2) * smoothstep(10, -30, y)], -1)
+    return o
+
+
 # 口まわりを水平に切ったときの、中央の丸みの半径 mm。小さいほど、顔の中央だけがとがって見える
 _, _ARCH = _smooth_table([1400, 1450, 1456, 1464, 1474, 1484, 1500, 1512, 1601], [12, 12, 14, 18, 23, 25, 27, 30, 30])
 

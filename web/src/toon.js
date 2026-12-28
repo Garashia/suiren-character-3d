@@ -1,8 +1,8 @@
 // アニメ調の塗りと輪郭線。色は画面の色（sRGB）のまま計算する。設定画から採った色が、そのまま出るようにするため
 import * as THREE from 'three';
 
-export const light = { uAz: { value: 0 }, uKey: { value: new THREE.Vector3(-.5, .6, .6).normalize() }, uKeyS: { value: new THREE.Vector2(-.5, .6) }, uHead: { value: new THREE.Matrix4() }, uHeadInv: { value: new THREE.Matrix4() }, uFwd: { value: new THREE.Vector3(0, 0, -1) }, uMid: { value: 1 }, uUv: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uHairD: { value: null }, uPass: { value: 0 }, uVol: { value: 1 },
-  locks: 0, uView: { value: new Array(16).fill(1) }, uGaze: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2(0, 0) }, uDull: { value: 0 }, uLight: { value: new THREE.Vector3(-0.35, 0.62, 0.70).normalize() }, uPix: { value: 0.001 }, uLine: { value: 1 }, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) } };
+export const light = { uKey: { value: new THREE.Vector3(-.5, .6, .6).normalize() }, uKeyS: { value: new THREE.Vector2(-.5, .6) }, uHead: { value: new THREE.Matrix4() }, uHeadInv: { value: new THREE.Matrix4() }, uFwd: { value: new THREE.Vector3(0, 0, -1) }, uMid: { value: 1 }, uUv: { value: new THREE.Vector2(1, 1) }, uRes: { value: new THREE.Vector2(1, 1) }, uHairD: { value: null }, uPass: { value: 0 }, uVol: { value: 1 },
+  uGaze: { value: new THREE.Vector2() }, uEye: { value: new THREE.Vector2(0, 0) }, uDull: { value: 0 }, uLight: { value: new THREE.Vector3(-0.35, 0.62, 0.70).normalize() }, uPix: { value: 0.001 }, uLine: { value: 1 }, uSun: { value: new THREE.Color(1, 1, 1) }, uAmb: { value: new THREE.Color(1, 1, 1) } };
 
 // 材質ごとの設定。shade: 影に掛ける色、thr/soft: 影の境目、line: 輪郭線 (mm) と色、hl: 光沢
 const D = { color: [1, 1, 1], shade: [.80, .76, .84], thr: .02, soft: .16, rim: 0, spec: 0, specP: 40, line: .9, lineC: '#2b2733', double: false, lift: 0 };
@@ -13,9 +13,8 @@ export const STYLE = {
   SU_LidWall: { shade: [1, 1, 1], line: 0, double: true }, SU_Lash: { shade: [1, 1, 1], line: 0, double: true }, SU_Brow: { shade: [1, 1, 1], line: 0, double: true },
   SU_Eyes: { line: 0 }, SU_Mouth: { shade: [1, 1, 1], line: 0, double: true },
   SU_Ear: { shade: [.912, .852, .860], thr: -.18, soft: .22, line: .7, lineC: '#4a363c', vol: 'FACE' },
-  SU_Hair: { vol: 'HAIR', shade: [.93, .92, .96], thr: -.12, soft: .14, line: .45, lineC: '#4d4657', cut: true, lock: true, double: true },
-  SU_HairPlate: { vol: 'HAIR', shade: [.90, .89, .94], thr: -.10, soft: .14, line: .5, lineC: '#4d4657', cut: true, double: true },
-  SU_HairView: { vol: 'HAIR', shade: [.95, .94, .97], thr: -.12, soft: .14, line: 0, cut: true, lock: true, double: true },
+  SU_Hair: { vol: 'HAIR', shade: [.93, .92, .96], thr: -.12, soft: .14, line: .45, lineC: '#4d4657', cut: true, bias: true, double: true },
+  SU_HairPlate: { vol: 'HAIR', shade: [.90, .89, .94], thr: -.10, soft: .14, line: .5, lineC: '#4d4657', cut: true, bias: true, double: true },
   SU_HairCap: { shade: [.8, .78, .86], line: 0, double: true },
   SU_Cloth: { shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
   SU_ClothB: { shade: [.80, .78, .84], thr: -.15, soft: .10, line: .9, lineC: '#1d1a20', rim: .05 },
@@ -37,17 +36,11 @@ varying vec2 vUv0; varying vec3 vN, vP, vC, vT; varying float vA;
 #ifdef OUTLINE
 uniform float uW, uPix, uLine;
 #endif
-#ifdef LOCK
-attribute vec2 uv1; varying vec2 vLock;
-#endif
-#ifdef PLATE
-uniform float uAz;
+#ifdef BIAS
+attribute vec2 uv1;
 #endif
 vec3 toS(vec3 c) { return mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c)); }
 void main() {
-  #ifdef LOCK
-  vLock = vec2(uv1.x * 16.0, uv1.y);
-  #endif
   vUv0 = uv; vC = vec3(1.0); vA = 1.0;
   #if defined(USE_COLOR_ALPHA)
   vC = toS(color.rgb); vA = color.a;
@@ -69,11 +62,8 @@ void main() {
   w.xyz += vN * min(uW, uPix * dist * 2.6) * uLine * vA;
   #endif
   vP = w.xyz; vec4 mvPosition = viewMatrix * w; gl_Position = projectionMatrix * mvPosition;
-  #ifdef SHEET
-  { float ly = vLock.x < 9.0 ? 1.0 : vLock.x < 11.0 ? 2.0 : (vLock.x > 12.0 && vLock.x < 13.0) ? 4.0 : 3.0; vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, ly * 0.004, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 次に出る絵ほど手前に置き、重なりのちらつきを防ぐ
-  #endif
-  #ifdef PLATE
-  { float a = abs(uAz); vec4 q = projectionMatrix * (mvPosition - vec4(0.0, 0.0, a > 50.0 && a < 163.0 ? 0.024 : 0.0, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 真横では、首へ曲げた毛束の手前に下地の面が出ないようにする
+  #ifdef BIAS
+  { vec4 q = projectionMatrix * (mvPosition + vec4(0.0, 0.0, (uv1.x - 0.5) * 0.016, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 毛束の重なりの順。上の束ほど手前に置き、束どうしがめり込んだ所で前後が入れ替わるのを防ぐ
   #endif
   #ifdef DEEP
   { vec4 q = projectionMatrix * (mvPosition - vec4(0.0, 0.0, 0.004, 0.0)); gl_Position.z = q.z / q.w * gl_Position.w; }      // 口の中は奥に置き、肌の裏にある袋のふちが頬へにじむのを防ぐ
@@ -83,18 +73,8 @@ void main() {
   #endif
 }`;
 
-// 毛束は、なぞった絵の向きから離れるほど薄くして、その向きの絵の束と入れ替える
-const LOCK = `#ifdef LOCK
-varying vec2 vLock; uniform float uView[16];
-#endif`;
-const LOCK_CUT = `
-  float vw = 1.0;
-  #ifdef LOCK
-  vw = uView[int(vLock.x)]; if (vw < 0.02) discard;
-  #endif
-`;
 const FRAG = /* glsl */`
-uniform float uAz; uniform vec3 uColor, uShade, uLight, uSun, uAmb; uniform float uThr, uSoft, uRim, uSpec, uSpecP;
+uniform vec3 uColor, uShade, uLight, uSun, uAmb; uniform float uThr, uSoft, uRim, uSpec, uSpecP;
 varying vec2 vUv0; varying vec3 vN, vP, vC; varying float vA;
 #ifdef HAS_MAP
 uniform sampler2D map;
@@ -102,7 +82,6 @@ uniform sampler2D map;
 #ifdef HAS_LIFT
 uniform sampler2D uLift; const float uCheek = 0.16;
 #endif
-${LOCK}
 #ifdef VOLUME
 uniform vec3 uKey, uFwd; uniform vec2 uKeyS, uUv, uRes; uniform mat4 uHead, uHeadInv; uniform float uMid, uPass, uVol; uniform sampler2D uHairD;
 const vec3 HC = vec3(0.0, 1.638, -0.007), HR = vec3(0.075, 0.102, 0.092);      // 頭を包む楕円体の中心と半径 (m)
@@ -111,7 +90,6 @@ float dep(vec3 p) { return (dot(p - cameraPosition, uFwd) - uMid) / 0.5 + 0.5; }
 float cover(vec2 o, float d) { float h = texture2D(uHairD, gl_FragCoord.xy * uRes + o * uUv).r, g = (d - h) * 0.5; return step(0.001, g) * step(g, 0.09); }
 #endif
 void main() {
-  ${LOCK_CUT}
   vec3 N = normalize(vN) * (gl_FrontFacing ? 1.0 : -1.0), V = normalize(cameraPosition - vP);
   #ifdef DEEP
   if (abs(dot(normalize(cross(dFdx(vP), dFdy(vP))), V)) < 0.10) discard;      // ほぼ真横を向いた面は、画素の端で奥行きが狂い、肌の手前へ出てしまう
@@ -120,11 +98,8 @@ void main() {
   #ifdef HAS_MAP
   t *= texture2D(map, vUv0);
   #endif
-  #ifdef PLATE
-  { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 163.0, far = pa * uAz < 0.0 && abs(uAz) < 112.0; if (sv ? (!far && abs(pa) < 74.0) || (abs(uAz) > 112.0 && abs(pa) < 122.0 && 88.0 - 138.0 * vUv0.y < 24.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }       // 前髪は、向きごとの絵の面に任せる
-  #endif
   #ifdef CUT
-  float cov = clamp((t.a - 0.5) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0) * clamp(vw + (fract(sin(dot(floor(gl_FragCoord.xy), vec2(12.9898, 78.233))) * 43758.5453) - 0.5) * 0.24 * step(vw, 0.995), 0.0, 1.0); if (cov < 0.02) discard;
+  float cov = clamp((t.a - 0.5) / max(fwidth(t.a), 0.001) + 0.5, 0.0, 1.0); if (cov < 0.02) discard;
   #endif
   vec3 c = t.rgb * vC;
   #ifdef HAIR
@@ -172,14 +147,8 @@ void main() {
   gl_FragColor = vec4(c, 1.0);
   #endif
 }`;
-const FRAG_LINE = /* glsl */`uniform vec3 uCol; varying float vA; varying vec2 vUv0; uniform sampler2D map; uniform float uAz;
-${LOCK}
+const FRAG_LINE = /* glsl */`uniform vec3 uCol; varying float vA; varying vec2 vUv0; uniform sampler2D map;
 void main() { if (vA < 0.02) discard;
-${LOCK_CUT}
-if (vw < 0.6) discard;
-#ifdef PLATE
- { float pa = vUv0.x * 360.0 - 180.0; bool sv = abs(uAz) > 55.0 && abs(uAz) < 163.0, far = pa * uAz < 0.0 && abs(uAz) < 112.0; if (sv ? (!far && abs(pa) < 74.0) || (abs(uAz) > 112.0 && abs(pa) < 122.0 && 88.0 - 138.0 * vUv0.y < 24.0) : ((abs(pa) < 74.0 || (far && abs(uAz) > 14.0 && abs(pa) < 125.0)) && 88.0 - 138.0 * vUv0.y < 42.0)) discard; }
-#endif
 #ifdef CUT
  if (texture2D(map, vUv0).a < 0.5) discard;
 #endif
@@ -226,39 +195,14 @@ export function toon(name, map, lift) {
   const s = { ...D, ...(STYLE[name] || {}) }, defines = {};
   if (map) { map.colorSpace = THREE.NoColorSpace; map.anisotropy = 8; map.needsUpdate = true; defines.HAS_MAP = ''; }
   if (lift) { lift.colorSpace = THREE.NoColorSpace; lift.needsUpdate = true; defines.HAS_LIFT = ''; }
-  if (s.vol) { defines.VOLUME = ''; defines[s.vol] = ''; } if (s.cut) defines.CUT = ''; if (s.lock) defines.LOCK = ''; if (name === 'SU_HairPlate') defines.PLATE = ''; if (name === 'SU_HairView') defines.SHEET = ''; if (name === 'SU_Mouth') defines.DEEP = '';
+  if (s.vol) { defines.VOLUME = ''; defines[s.vol] = ''; } if (s.cut) defines.CUT = ''; if (s.bias) defines.BIAS = ''; if (name === 'SU_Mouth') defines.DEEP = '';
   const m = new THREE.ShaderMaterial({ name, vertexShader: VERT, fragmentShader: FRAG, defines, alphaToCoverage: !!s.cut, ...(s.cut && { blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.ZeroFactor, blendEquationAlpha: THREE.MaxEquation, blendSrcAlpha: THREE.OneFactor, blendDstAlpha: THREE.OneFactor }), side: s.double ? THREE.DoubleSide : THREE.FrontSide, vertexColors: true,
     uniforms: { ...Object.fromEntries(Object.entries(light).filter(([k]) => k[0] === 'u')), uColor: { value: new THREE.Vector3(...s.color) }, uShade: { value: new THREE.Vector3(...s.shade) }, uThr: { value: s.thr }, uSoft: { value: s.soft }, uRim: { value: s.rim }, uSpec: { value: s.spec }, uSpecP: { value: s.specP }, map: { value: map || null }, uLift: { value: lift || null } } });
   m.userData.style = s; return m;
 }
-// 見る角度（頭の正面から、本人の左が +。度）に合う絵の髪を出す。uView の番号は 8 正面, 9 右斜め, 10 左斜め, 11 右真横, 12 真後ろ, 13 左真横, 14 右後ろ, 15 左後ろ, 6 は隙間用の束。
-// 新しい絵が出きってから前の絵を消す（両方が半分になると奥の顔が透ける）。dt を渡さなければ、すぐ切り替える
-const norm = (az) => ((az + 540) % 360) - 180;
-const pick = (az) => {
-  const n = norm(az), a = Math.abs(n), left = n >= 0;
-  if (a < 15) return 8;
-  if (a < 57) return left ? 10 : 9;
-  if (a < 112) return left ? 13 : 11;
-  if (a < 160) return left ? 15 : 14;
-  return 12;
-};
-let zone = 0;
-const HW = new Array(16).fill(0);
-HW[7] = 1;
-light.uView.value = HW;
-export function hairView(az, dt) {
-  light.uAz.value = az; light.uView.value = HW;
-  const now = dt === undefined, k = now ? 1 : dt / 0.16;
-  // 境目で行ったり来たりしないよう、少し行き過ぎてから替える
-  if (now || !zone || (pick(az - 2.5) !== zone && pick(az + 2.5) !== zone)) zone = pick(az);
-  HW[zone] = Math.min(1, HW[zone] + k);
-  if (HW[zone] >= 1) for (let i = 8; i < 16; i++) if (i !== zone) HW[i] = Math.max(0, HW[i] - k);
-  const un = zone < 11 ? 1 : 0;
-  HW[6] = un > HW[6] ? Math.min(1, HW[6] + k) : Math.max(un, HW[6] - k);
-}
 export function outline(name, map) {
   const s = { ...D, ...(STYLE[name] || {}) }; if (!s.line) return null;
   const c = new THREE.Color(s.lineC).convertLinearToSRGB();
-  return new THREE.ShaderMaterial({ name: name + '_line', vertexShader: VERT, fragmentShader: FRAG_LINE, defines: { OUTLINE: '', ...(s.cut && { CUT: '' }), ...(s.lock && { LOCK: '' }), ...(name === 'SU_HairPlate' && { PLATE: '' }) }, side: THREE.BackSide, vertexColors: true,
-    uniforms: { uW: { value: s.line * .001 }, uPix: light.uPix, uLine: light.uLine, uView: light.uView, uAz: light.uAz, map: { value: map || null }, uCol: { value: new THREE.Vector3(c.r, c.g, c.b) } } });
+  return new THREE.ShaderMaterial({ name: name + '_line', vertexShader: VERT, fragmentShader: FRAG_LINE, defines: { OUTLINE: '', ...(s.cut && { CUT: '' }), ...(s.bias && { BIAS: '' }) }, side: THREE.BackSide, vertexColors: true,
+    uniforms: { uW: { value: s.line * .001 }, uPix: light.uPix, uLine: light.uLine, map: { value: map || null }, uCol: { value: new THREE.Vector3(c.r, c.g, c.b) } } });
 }

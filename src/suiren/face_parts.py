@@ -179,6 +179,7 @@ def build(face):
         cc = np.vstack([c0, c1, c1] if name != "mouth" else [c0, c1, np.tile(srgb("#4a151a"), (n, 1)), np.tile(srgb("#561a1d"), (n, 1)), np.tile(srgb("#5c1e20"), (n, 1))])
         ks = {k: ring(s[0]).reshape(-1, 3) * MM for k, s in sol.items() if k}
         H.add(W.reshape(-1, 3) * MM, fw, uv=np.tile([[.001, .999]], (rn * n, 1)), color=cc, keys=ks, tag=f"wall_{name}", mat=2 if name == "mouth" else 1)
+    for k, d in view_fields(H.V / MM).items(): H.keys[k] = d * MM        # 顔の向きごとの、輪郭の小さな補正
     H.N = None
     ow = np.ones(len(H.V)); ow[len(base):] = 0
     for up, lo in face.peri.values():

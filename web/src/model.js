@@ -3,7 +3,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { toon, outline, eyeState } from './toon.js';
 
-const TEX = { SU_Skin: 'face', SU_Ear: 'ear', SU_Eyes: 'eyes_over', SU_Hair: 'hair', SU_HairPlate: 'dome', SU_HairView: 'hairview', SU_Cloth: 'cloth', SU_ClothB: 'body', SU_Lining: 'lining', SU_Pants: 'pants', SU_Boot: 'boot', SU_Shirt: 'shirt', SU_Cape: 'cape', SU_Gold: null };
+const TEX = { SU_Skin: 'face', SU_Ear: 'ear', SU_Eyes: 'eyes_over', SU_Hair: 'hair', SU_HairPlate: 'dome', SU_Cloth: 'cloth', SU_ClothB: 'body', SU_Lining: 'lining', SU_Pants: 'pants', SU_Boot: 'boot', SU_Shirt: 'shirt', SU_Cape: 'cape', SU_Gold: null };
 export async function loadModel(base, info, texDir = 'tex') {
   const T = new THREE.TextureLoader(), have = new Set(info.tex);
   const get = async (n) => { if (!n || !have.has(n)) return null; const t = await T.loadAsync(`${base}${texDir}/${n}.webp${info.mark ? '?v=' + info.mark : ''}`); t.flipY = false; return t; };

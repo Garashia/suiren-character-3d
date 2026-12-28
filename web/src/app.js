@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { loadModel } from './model.js';
-import { light, hairView } from './toon.js';
-import { Rig, cheat, glance } from './rig.js';
+import { light } from './toon.js';
+import { Rig, cheat, glance, contour } from './rig.js';
 import { Volume } from './volume.js';
 
 const $ = (s) => document.querySelector(s), $$ = (s) => [...document.querySelectorAll(s)];
@@ -32,8 +32,6 @@ async function start() {
   $$('[data-face]').forEach((b) => { b.onclick = () => { S.face = b.dataset.face; press('[data-face]', b); }; });
   $$('[data-toggle]').forEach((b) => { const k = b.dataset.toggle; b.setAttribute('aria-pressed', !!S[k]); b.onclick = () => { S[k] = !S[k]; b.setAttribute('aria-pressed', S[k]); if (k === 'look' && !S.look) S.aim = [0, 0]; }; });
   addEventListener('pointermove', (e) => { if (!S.look) return; const r = stage.getBoundingClientRect(); S.aim = [THREE.MathUtils.clamp((e.clientX - r.left) / r.width * 2 - 1, -1, 1), THREE.MathUtils.clamp(-((e.clientY - r.top) / r.height * 2 - .5), -1, 1)]; }, { passive: true });
-  const hq = new THREE.Quaternion(), hi = rig.b.Head.q.clone().invert(), hf = new THREE.Vector3(), hp = new THREE.Vector3();
-  const headAz = () => { const h = rig.b.Head.o; h.getWorldPosition(hp); hf.set(0, 0, 1).applyQuaternion(h.getWorldQuaternion(hq).multiply(hi)); const a = (Math.atan2(cam.position.x - hp.x, cam.position.z - hp.z) - Math.atan2(hf.x, hf.z)) * 180 / Math.PI; return ((a + 540) % 360) - 180; };
   const cur = {}; let last = performance.now(), T = 0, blink = 2.2, talk = 0; const wind = new THREE.Vector3(), keys = new Set([...m.morphs.flatMap((o) => Object.keys(o.morphTargetDictionary)), ...Object.values(FACE).flatMap(Object.keys)]);
   const tick = (now) => {
     const dt = Math.min(.05, (now - last) / 1000); last = now; T += dt;
@@ -50,7 +48,7 @@ async function start() {
     const to = { ...FACE[S.face] }; if (S.face === 'Talk') { talk += dt; const q = ['A', 'I', 'U', 'E', 'O'], i = Math.floor(talk * 5.2) % 5, e = Math.sin((talk * 5.2 % 1) * Math.PI); to[q[(i * 3) % 5]] = .85 * e; }
     blink -= dt; if (blink < -.16) blink = 2 + Math.random() * 3.6; const b = blink < 0 && !still ? Math.sin(Math.min(1, -blink / .16) * Math.PI) : 0, shut = Math.max(cur.Joy || 0, cur.Wink_L || 0);
     for (const k of keys) { const v = to[k] || 0; cur[k] = (cur[k] || 0) + (v - (cur[k] || 0)) * (1 - Math.exp(-dt * (S.face === 'Talk' ? 24 : 11))); }
-    const o = { ...cur }; if (b) { o.Blink = b * (1 - shut); for (const k of ['HalfLid', 'EyeAngry', 'EyeSad', 'Wide']) o[k] = (o[k] || 0) * (1 - b); } m.setFace(o); hairView(headAz(), dt); vol.render(cam);
+    const o = { ...cur }; if (b) { o.Blink = b * (1 - shut); for (const k of ['HalfLid', 'EyeAngry', 'EyeSad', 'Wide']) o[k] = (o[k] || 0) * (1 - b); } m.setFace({ ...o, ...contour(...rig.view(cam)) }); vol.render(cam);
   };
   renderer.setAnimationLoop(tick); document.body.classList.add('ready'); status.textContent = ''; window.suiren = { rig, m, cam, ctl, S };
   document.addEventListener('visibilitychange', () => { last = performance.now(); });
