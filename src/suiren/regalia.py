@@ -161,14 +161,15 @@ def diamond_charm(o, c, normal, w=4.2, h=7.2, tag="body", line=.34):
     o.put(V, F, np.tile([[-1.0, 0.0]], (6, 1)), "metal", tag, None, line, np.array([.95, 1.0, .86, 1.0, 1.15, .75]))
 
 
-# ------------------------------------------------------------------ 身体 SDF（左右に分かれたドロップ型のシルエット）
-# pre-warp mm。figure.shape(waist=1, bust=0, fa=0) 後の SX(~0.87)・SF(~0.94) を織り込んだ値
-C_L = np.array([76.0, -124.0, 1276.0])
-TOP_L = np.array([56.0, -88.0, 1368.0])
-R_LO = 72.0
-R_HI = 22.0
-OPEN = np.radians(15.5)
-DROP = 1.06
+# ------------------------------------------------------------------ 身体 SDF（左右に分かれたハリのあるドロップ型シルエット）
+# pre-warp mm。鎖骨中心〜頂点の正三角形と肩〜ウエスト中点付近へ配置し、上部のふくらみと引き締まった下側で若々しい形に
+C_L = np.array([76.0, -124.0, 1318.0])
+TOP_L = np.array([62.0, -96.0, 1368.0])
+R_LO = 67.0
+R_HI = 40.0
+OPEN = np.radians(14.5)
+DROP = 0.94
+PERK = np.radians(6.0)
 
 
 def _body_sdf_builder():
@@ -185,22 +186,25 @@ def _body_sdf_builder():
         v = q - C_L
         s, k = np.sin(OPEN), np.cos(OPEN)
         vr = np.stack([v[:, 0] * k + v[:, 1] * s, -v[:, 0] * s + v[:, 1] * k, v[:, 2]], 1)
+        tp, tc = np.sin(PERK), np.cos(PERK)
+        vr = np.stack([vr[:, 0], vr[:, 1] * tc - vr[:, 2] * tp, vr[:, 1] * tp + vr[:, 2] * tc], 1)
         vr[:, 2] = np.where(vr[:, 2] < 0.0, vr[:, 2] / DROP, vr[:, 2])
         t = TOP_L - C_L
         tr = np.array([t[0] * k + t[1] * s, -t[0] * s + t[1] * k, t[2]])
+        tr = np.array([tr[0], tr[1] * tc - tr[2] * tp, tr[1] * tp + tr[2] * tc])
         d_lobe = capsule(vr, (0.0, 0.0, 0.0), tr, R_LO, R_HI)
-        d_full = ellipsoid(vr, (2.0, -10.0, -6.0), (69.0, 66.0, 64.0))
-        d_each = sdf_smin(d_lobe, d_full, 22.0)
+        d_full = ellipsoid(vr, (2.0, -14.0, 2.0), (66.0, 68.0, 58.0))
+        d_each = sdf_smin(d_lobe, d_full, 24.0)
 
         z = Q[:, 2]
         xa = q[:, 0]
         front = smoothstep(20.0, -40.0, Q[:, 1])
-        # 鎖骨下をすっきり残し、左右の胸は中央で分離しつつ下胸は自然な丸みで肋骨へ繋ぐ
-        k_up = 38.0 * smoothstep(1290.0, 1370.0, z) * smoothstep(18.0, 48.0, xa)
-        k_dn = 20.0 + 6.0 * smoothstep(68.0, 32.0, xa)
-        k_side = 26.0 * smoothstep(86.0, 148.0, xa)
+        # デコルテの余白を残しつつ上部にもハリのある丸みを出し、中央は分離・下部は引き締めて接続
+        k_up = 30.0 * smoothstep(1315.0, 1392.0, z) * smoothstep(18.0, 48.0, xa)
+        k_dn = 16.0 + 5.0 * smoothstep(68.0, 32.0, xa)
+        k_side = 24.0 * smoothstep(86.0, 148.0, xa)
         k_b = np.maximum(np.maximum(k_up, k_dn), k_side)
-        k_b = lerp(6.0, k_b, smoothstep(10.0, 36.0, xa))
+        k_b = lerp(5.0, k_b, smoothstep(10.0, 36.0, xa))
         d_out = sdf_smin(d0, d_each, k_b)
         return lerp(d0, d_out, front).reshape(orig_shape[:-1])
 
@@ -435,8 +439,8 @@ def regalia(o):
     vax = np.abs(vx)
     fr = smoothstep(20.0, -50.0, vy)
     clv = np.exp(-((vz - 1432.0 + .06 * vax) / 8.0) ** 2) * smoothstep(18, 42, vax) * smoothstep(128, 92, vax)
-    sternum = np.exp(-(vax / 20.0) ** 2) * smoothstep(1355.0, 1285.0, vz) * smoothstep(1200.0, 1248.0, vz)
-    under = np.exp(-((vz - 1200.0 - .0024 * (vax - 76.0) ** 2) / 15.0) ** 2) * smoothstep(148, 102, vax) * smoothstep(14, 34, vax)
+    sternum = np.exp(-(vax / 20.0) ** 2) * smoothstep(1395.0, 1325.0, vz) * smoothstep(1254.0, 1296.0, vz)
+    under = np.exp(-((vz - 1256.0 - .0024 * (vax - 76.0) ** 2) / 14.0) ** 2) * smoothstep(148, 102, vax) * smoothstep(14, 34, vax)
     navel = np.exp(-(vx / 4.2) ** 2 - ((vz - 1110.0) / 8.0) ** 2)
     dim_skin = 1.0 - fr * (clv * .14 + sternum * .15 + under * .26 + navel * .18)
     ln_skin = smoothstep(1486.0, 1478.0, vz) * (1.0 - smoothstep(106.0, 126.0, vax) * smoothstep(1335.0, 1365.0, vz) * smoothstep(-35.0, 10.0, vy))
@@ -494,22 +498,22 @@ def regalia(o):
     heart_ring(o, gt_front, np.array([0.28, -0.96, 0.0]), size=8.0, r_tube=1.45, tag="legL")
     gold_chain(o, hip_f(0.72, 1018.0), gt_front + [0, -1, 8], sag=16.0, r=1.5, tag="legL", out_vec=[0.6, -0.8, 0], bow=12.0, n=26)
 
-    # 3. 肌にほぼ密着する黒サテン＆金刺繍ビキニトップ（下半分と外側まで豊かに包み込む球座標フィット）
+    # 3. 肌に密着する黒サテン＆金刺繍ビキニトップ（張りを持たせた丸みを包み、ピンと張ったホルター紐でチョーカーへ直結）
     for s in (1, -1):
         origin = np.array([s * (C_L[0] + 2.0), C_L[1] + 8.0, C_L[2]])
         u = np.linspace(0.0, 1.0, 41)
         v = np.linspace(0.0, 1.0, 41)
         uu, vv = np.meshgrid(u, v)
-        el_top = np.radians(34.0)
+        el_top = np.radians(38.0)
         el_bot = np.radians(-68.0) - np.radians(8.0) * np.sin(uu * PI)
         el = lerp(el_top, el_bot, vv)
-        # 大きな胸の下側と外側までしっかり包み込むワイドな三角形カバー範囲
-        half_in = lerp(np.radians(10.0), np.radians(52.0), vv ** .56)
-        half_out = lerp(np.radians(10.0), np.radians(70.0), vv ** .56)
+        # 引き上げた位置に合わせて、下側と外側まで隙間なく包み込むワイド三角形
+        half_in = lerp(np.radians(8.0), np.radians(50.0), vv ** .58)
+        half_out = lerp(np.radians(8.0), np.radians(68.0), vv ** .58)
         az_c = s * OPEN
         az = az_c + s * lerp(-half_in, half_out, uu)
         dirs = np.stack([np.sin(az) * np.cos(el), -np.cos(az) * np.cos(el), np.sin(el)], -1)
-        C_raw = _ray_hit(B_sdf, np.broadcast_to(origin, dirs.shape), dirs, r_lo=25.0, r_hi=125.0, gap=0.85, iters=18)
+        C_raw = _ray_hit(B_sdf, np.broadcast_to(origin, dirs.shape), dirs, r_lo=25.0, r_hi=125.0, gap=0.75, iters=18)
         N_c = unit(grad(B_sdf, C_raw, 1.2))
 
         def p_cup(c):
@@ -519,52 +523,52 @@ def regalia(o):
             _baroque_scroll(c, smoothstep(.30, .10, ed) * (c.v > .12), pitch=20.0, k=.94)
             c.g = np.maximum(c.g, c.p * .96 + .34 * np.exp(-((c.u - .46) / .24) ** 2 - ((c.v - .42) / .26) ** 2))
 
-        o.sheet(C_raw, "shirt", "body", p_cup, False, None, N=N_c, thick=0.9, lip="", lvl=3, cast=.12, line=.38, out=N_c.reshape(-1, 3))
+        o.sheet(C_raw, "shirt", "body", p_cup, False, None, N=N_c, thick=0.85, lip="", lvl=3, cast=.12, line=.38, out=N_c.reshape(-1, 3))
 
         for pts_line, rad in ((C_raw[:, 0], 1.05), (C_raw[:, -1], 1.05), (C_raw[-1, :], 1.20), (C_raw[:, 19], 0.90)):
             n_pl = unit(grad(B_sdf, pts_line, 1.2))
-            _add_tube(o, pts_line + n_pl * 0.35, rad, "metal", "body", n=6, flat=.58, N=n_pl, dim=1.08, line=.28)
+            _add_tube(o, pts_line + n_pl * 0.32, rad, "metal", "body", n=6, flat=.58, N=n_pl, dim=1.08, line=.28)
 
         apex = C_raw[0, 19]
         n_ap = unit(grad(B_sdf, apex, 1.2))
-        heart_ring(o, apex + n_ap * 0.9, n_ap, size=4.6, r_tube=1.05, tag="body", line=.28)
-        diamond_charm(o, apex + n_ap * 1.4 + [0, 0, -4.5], n_ap, w=3.8, h=6.8, tag="body", line=.28)
+        heart_ring(o, apex + n_ap * 0.8, n_ap, size=4.6, r_tube=1.05, tag="body", line=.28)
+        diamond_charm(o, apex + n_ap * 1.3 + [0, 0, -4.5], n_ap, w=3.8, h=6.8, tag="body", line=.28)
 
-        st_pts = spline(np.array([
-            apex + n_ap * 0.6 + [0, 0, 3.0],
-            [s * 76.0, -108.0, 1404.0],
-            [s * 64.0, -56.0, 1458.0],
-            [s * 50.0, 14.0, 1474.0],
-            [s * 34.0, 58.0, 1454.0],
-        ], float), 30)
-        st_proj = _project_surface(B_sdf, st_pts, gap=0.85, n=8)
-        _add_tube(o, st_proj, 1.8, "shirt", "body", n=6, flat=.38, N=unit(grad(B_sdf, st_proj, 1.2)), line=.32)
-        mid_st = st_proj[8]
-        n_ms = unit(grad(B_sdf, mid_st, 1.2))
-        diamond_charm(o, mid_st + n_ms * 0.8, n_ms, w=3.6, h=5.6, tag="body", line=.28)
+        # カップ頂点からチョーカー側面へ最短の直線（たるみのない張り詰めた V ライン）で肌へ密着
+        ts_f = np.linspace(0.0, 1.0, 28)
+        sx_f = lerp(apex[0], s * 30.0, ts_f)
+        sz_f = lerp(apex[2] + 0.8, 1471.5, ts_f)
+        st_front = _press_on(B_sdf, sx_f, sz_f, lift=0.85, y0=-240.0)
+        # そのまま首の後ろ側へ滑らかに密着して回す（チョーカー位置）
+        a_wk = s * np.linspace(np.radians(40.0), np.radians(150.0), 12)[1:]
+        zw_k = lerp(1471.5, 1479.0, np.linspace(0.0, 1.0, len(a_wk)))
+        st_back = np.stack([np.sin(a_wk) * 49.0, 20.0 - np.cos(a_wk) * 46.0, zw_k], 1)
+        st_back = _project_surface(B_sdf, st_back, gap=0.80, n=10)
+        st_all = np.vstack([st_front, st_back])
+        _add_tube(o, st_all, 2.25, "shirt", "body", n=6, flat=.28, N=unit(grad(B_sdf, st_all, 1.2)), line=.30)
 
-        # ウエストへまっすぐ落ちるリボンストラップ（base_T 腹壁へ沿わせ、段差の折れをゼロにする）
-        rb_z = np.linspace(1190.0, 1064.0, 24)
-        rb_t = lerp(s * 0.56, s * 0.44, np.linspace(0.0, 1.0, 24))
+        # 胸下アンダーバンドからウエストへピンと落ちる縦ストラップ（base_T 腹壁密着）
+        rb_z = np.linspace(1252.0, 1064.0, 26)
+        rb_t = lerp(s * 0.54, s * 0.44, np.linspace(0.0, 1.0, 26))
         rb_P = base_T.pt(rb_z, rb_t)
         n_rb = unit(np.stack([np.sin(rb_t), -np.cos(rb_t), np.zeros_like(rb_t)], -1))
-        rb_P = rb_P + n_rb * 1.1
+        rb_P = rb_P + n_rb * 1.05
         _add_tube(o, rb_P, 2.3, "shirt", "body", n=6, flat=.34, N=n_rb, line=.34)
-        # 胸下アンダーバンド上のハートリング留め具（丸い下胸のすぐ下で見える位置）
-        h_pt = rb_P[0] + n_rb[0] * 0.6 + np.array([0.0, 0.0, -1.0])
+        # 胸下アンダーバンド上のハートリング留め具
+        h_pt = rb_P[0] + n_rb[0] * 0.55 + np.array([0.0, 0.0, -1.5])
         heart_ring(o, h_pt, n_rb[0], size=8.0, r_tube=1.40, tag="body", line=.30)
         diamond_charm(o, rb_P[-1] + n_rb[-1] * 0.9, n_rb[-1], w=4.2, h=5.6, tag="body", line=.28)
 
-    # 胸下の 360° 連続アンダーバンド（base_T 肋骨線にピタリと密着、下胸の下で自然に現れる）
+    # 胸下の 360° 連続アンダーバンド（引き上げた下胸のすぐ下をぴったり支える）
     t_ub = np.linspace(-PI, PI, 97)
-    z_ub = np.array([1196.0, 1184.0])
+    z_ub = np.array([1258.0, 1246.0])
     UB = base_T.pt(z_ub[:, None] + 0 * t_ub, t_ub[None] + 0 * z_ub[:, None])
     n_ub = unit(np.stack([np.sin(t_ub), -np.cos(t_ub), np.zeros_like(t_ub)], -1))[None]
-    UB = UB + n_ub * 1.05
+    UB = UB + n_ub * 0.95
     def p_ub(c):
         c.p = np.maximum(c.p, smoothstep(.22, .08, c.v) + smoothstep(.78, .92, c.v))
         c.g = np.maximum(c.g, c.p * .95)
-    o.sheet(UB, "shirt", "body", p_ub, True, None, thick=1.0, lip="", lvl=2, line=.36, out=n_ub.repeat(2, 0).reshape(-1, 3))
+    o.sheet(UB, "shirt", "body", p_ub, True, None, thick=0.95, lip="", lvl=2, line=.36, out=n_ub.repeat(2, 0).reshape(-1, 3))
 
     # 4. 首にぴったり沿う黒金チョーカー（ネクタイは付けず、喉元に小ぶりなサファイア星飾りのみ）
     a_ck = np.linspace(-PI, PI, 65)
@@ -689,16 +693,16 @@ def regalia(o):
         lu = np.linspace(0.0, 1.0, 18)
         lv = np.linspace(0.0, 1.0, 24)
         uu, vv = np.meshgrid(lu, lv)
-        LX_in = lerp(92.0, 154.0, vv) + 10.0 * np.sin(vv * PI)
-        LX_out = lerp(164.0, 214.0, vv) + 12.0 * np.sin(vv * PI)
+        LX_in = lerp(96.0, 160.0, vv) + 10.0 * np.sin(vv * PI)
+        LX_out = lerp(168.0, 218.0, vv) + 12.0 * np.sin(vv * PI)
         LZ_top = lerp(1456.0, 1412.0, uu)
-        LZ_bot = lerp(1248.0, 1286.0, uu)
+        LZ_bot = lerp(1260.0, 1296.0, uu)
         LX = s * lerp(LX_in, LX_out, uu)
         LZ = lerp(LZ_top, LZ_bot, vv)
         LY = lerp(-66.0, -108.0, vv) + lerp(-12.0, 44.0, uu ** 1.1) - 6.0 * np.sin(uu * PI)
         LP = np.stack([LX, LY, LZ], -1)
         d_lp = B_sdf(LP)
-        push = np.maximum(14.0 - d_lp, 0.0)
+        push = np.maximum(16.0 - d_lp, 0.0)
         LP[..., 1] -= push * .70
         LP[..., 0] += s * push * .72
         def p_lapel(c):
