@@ -34,7 +34,7 @@ export const glance = (r) => { const s = THREE.MathUtils.smoothstep, a = Math.ab
 
 // 顔の向きごとの輪郭の補正（形は src/suiren/head.py の view_fields）。r: 顔の正面からカメラまでの角度、e: 見下ろす角度（度）。
 // どこにも折れ目のない三角関数だけで決めるので、途中で形が切り替わらない。正面では 0
-export const contour = (r, e = 0) => { const a = THREE.MathUtils.degToRad(r), t = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(e, -60, 60)), far = Math.abs(r) < 90 ? Math.sin(2 * a) ** 2 : 0; return { ViewL: r > 0 ? far : 0, ViewR: r < 0 ? far : 0, ViewSide: Math.sin(a) ** 2, ViewTilt: Math.sin(t) }; };
+export const contour = (r, e = 0) => { const a = THREE.MathUtils.degToRad(r), t = THREE.MathUtils.degToRad(THREE.MathUtils.clamp(e, -60, 60)), far = Math.abs(r) < 90 ? Math.sin(2 * a) ** 2 : 0; return { ViewL: r > 0 ? far : 0, ViewR: r < 0 ? far : 0, ViewSide: Math.sin(a) ** 6, ViewTilt: Math.sin(t) }; };
 
 export class Rig {
   constructor(root) {

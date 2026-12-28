@@ -14,7 +14,7 @@ export async function loadModel(base, info, texDir = 'tex') {
   const meshes = []; root.traverse((o) => { if (o.isMesh) meshes.push(o); });
   for (const o of meshes) {
     const n = o.material.name; o.material = cache[n]; o.frustumCulled = false;
-    if (o.morphTargetDictionary && n !== 'SU_Eyes') morphs.push(o);                    // 目は形を変えず、絵を入れ替える
+    if (o.morphTargetDictionary) morphs.push(o);
     const lm = outline(n, cache[n].uniforms.map.value); if (!lm) continue;
     const l = o.isSkinnedMesh ? new THREE.SkinnedMesh(o.geometry, lm) : new THREE.Mesh(o.geometry, lm);
     if (o.isSkinnedMesh) l.bind(o.skeleton, o.bindMatrix);
@@ -24,6 +24,7 @@ export async function loadModel(base, info, texDir = 'tex') {
   const face = {};
   // いつもの顔は口を閉じる。口を動かす表情では、その分だけ戻す
   const MOUTH = ['O', 'Grin', 'U', 'E', 'I', 'JawOpen', 'Pout', 'A', 'Laugh', 'Frown', 'Smile'];
-  const setFace = (q) => { const e = { ...q }, open = Math.min(1, MOUTH.reduce((s, k) => s + (q[k] || 0), 0)); e.Close = Math.max(q.Close || 0, 1 - open); eyeState(q); for (const m of morphs) for (const [k, i] of Object.entries(m.morphTargetDictionary)) m.morphTargetInfluences[i] = e[k] || 0; Object.assign(face, e); };
+  // 目は表情では形を変えず、絵を入れ替える。顔の向きの補正（View…）だけは、まわりの肌と一緒に動かす
+  const setFace = (q) => { const e = { ...q }, open = Math.min(1, MOUTH.reduce((s, k) => s + (q[k] || 0), 0)); e.Close = Math.max(q.Close || 0, 1 - open); eyeState(q); for (const m of morphs) for (const [k, i] of Object.entries(m.morphTargetDictionary)) m.morphTargetInfluences[i] = m.material !== cache.SU_Eyes || k.startsWith('View') ? e[k] || 0 : 0; Object.assign(face, e); };
   return { root, gltf, materials: cache, meshes, lines, morphs, setFace };
 }
